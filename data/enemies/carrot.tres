@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" uid="uid://doxvvfgkyl5o8" path="res://scripts/enemies/enemy_data.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"carrot"
+display_name = "Carrot"
+max_health = 20.0
+speed = 2.0
+lives_cost = 2
+budget_cost = 3
+color = Color(1, 0.549, 0.102, 1)
+size = 0.45

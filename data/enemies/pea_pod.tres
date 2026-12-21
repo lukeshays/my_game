@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" uid="uid://doxvvfgkyl5o8" path="res://scripts/enemies/enemy_data.gd" id="1_enemy"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"pea_pod"
+display_name = "Pea Pod"
+max_health = 12.0
+speed = 1.0
+lives_cost = 1
+budget_cost = 1
+color = Color(0.184, 0.42, 0.102, 1)
+size = 0.35
