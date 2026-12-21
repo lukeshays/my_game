@@ -21,9 +21,13 @@ const CLICK_DAMAGE := 5.0
 
 var _timer := 0.0
 var _next_type := 0
+## Lives (T12). Spawning carries on after game over so the demo stays usable.
+var _lives := Lives.new()
 
 
 func _ready() -> void:
+	_lives.lives_changed.connect(func(cur: int, prev: int) -> void: print("Lives: %d -> %d" % [prev, cur]))
+	_lives.game_over.connect(func() -> void: print("GAME OVER"))
 	_spawn()
 
 
@@ -55,6 +59,7 @@ func _spawn() -> void:
 	_next_type = (_next_type + 1) % TYPES.size()
 	enemy.died.connect(func(e: Enemy) -> void: print("%s died" % e.data.display_name))
 	enemy.reached_exit.connect(
-			func(e: Enemy) -> void: print("%s escaped (would cost %d %s)" % [e.data.display_name,
+			func(e: Enemy) -> void: print("%s escaped (costs %d %s)" % [e.data.display_name,
 					e.data.lives_cost, "life" if e.data.lives_cost == 1 else "lives"]))
+	_lives.track_enemy(enemy)
 	_map.add_child(enemy)
