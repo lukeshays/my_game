@@ -19,6 +19,7 @@ const GRID_LINE_WIDTH := 2.0
 
 ## The grid this map shows. Assigning a new model reconnects the redraw signal.
 ## Starts as a default 16x9 GridModel; assign another to show that instead.
+## Setting map_data replaces it with a grid built from that map.
 var grid: GridModel:
 	set(value):
 		if grid == value:
@@ -29,6 +30,21 @@ var grid: GridModel:
 		if grid:
 			grid.cell_state_changed.connect(_on_cell_state_changed)
 		queue_redraw()
+
+
+## The map to show. Setting it builds a new grid with the path marked and a
+## matching `path`. Assigning `grid` afterwards does not update `path`.
+@export var map_data: MapData:
+	set(value):
+		map_data = value
+		if map_data:
+			grid = map_data.create_grid()
+			path = map_data.create_path(grid)
+		else:
+			path = null
+
+## The enemy route for map_data, in this node's local space. Null without map_data.
+var path: EnemyPath
 
 
 func _init() -> void:
