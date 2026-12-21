@@ -8,8 +8,8 @@
 export.cfg
 export_credentials.cfg
 
-# Export presets can hold signing passwords; keep them out of git
-export_presets.cfg
+# export_presets.cfg is committed. Godot 4.8 keeps export passwords in
+# .godot/export_credentials.cfg, which is ignored (see .godot/ above).
 
 # Android build template and signing keys
 android/build/
