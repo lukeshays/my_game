@@ -18,8 +18,8 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 
 ## Phase 0: Project setup
 - [x] **T1** Create the Godot 4 project with folders (`scenes/`, `scripts/`, `data/`, `assets/`) and a `.gitignore`.
-- [x] **T2** Configure display settings: sensor-landscape orientation, a 1920×1080 base resolution, and stretch/aspect settings so it scales to different phones. (T1)
-- [ ] **T3** Set up the Android export (SDK, signing key, export preset) and run the empty project on a real phone. (T2)
+- [x] **T2** Configure display settings: landscape orientation (fixed, changed from sensor landscape in T3), a 1920×1080 base resolution, and stretch/aspect settings so it scales to different phones. (T1)
+- [x] **T3** Set up the Android export (SDK, signing key, export preset) and run the empty project on a real phone. (T2)
 
 ## Phase 1: Map & grid
 - [x] **T4** Grid model: width and height, a state for each cell (buildable / blocked / path), and conversion between grid and screen coordinates. (T1)
