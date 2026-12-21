@@ -1,6 +1,6 @@
 # Game Design Notes
 
-> **Working title:** TBD (ideas: *Sweet Defense*, *Sugar Rush TD*, *Candy Crusade*)
+> **Title:** Sugar Rush (Android package `com.sugarrush.game`)
 >
 > **How to read this doc:** Lines without a tag are decisions already made.
 > Lines tagged **[Proposal]** are suggestions to fill gaps; keep, change, or cut them.
