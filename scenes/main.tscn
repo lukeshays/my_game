@@ -3,11 +3,15 @@
 [ext_resource type="PackedScene" path="res://scenes/map/map.tscn" id="1_map"]
 [ext_resource type="Resource" path="res://data/maps/meadow.tres" id="2_meadow"]
 [ext_resource type="Script" path="res://scripts/map/map_camera.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/map/cell_selector.gd" id="4_selector"]
 
 [node name="Main" type="Node2D"]
 
 [node name="Map" parent="." instance=ExtResource("1_map")]
 map_data = ExtResource("2_meadow")
+
+[node name="CellSelector" type="Node2D" parent="Map"]
+script = ExtResource("4_selector")
 
 [node name="MapCamera" type="Camera2D" parent="." node_paths=PackedStringArray("map")]
 script = ExtResource("3_camera")
