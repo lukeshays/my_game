@@ -1,0 +1,36 @@
+# Godot 4 cache and imported assets
+.godot/
+.import/
+*.import.tmp
+
+# Godot-specific ignores
+*.translation
+export.cfg
+export_credentials.cfg
+
+# Export presets can hold signing passwords; keep them out of git
+export_presets.cfg
+
+# Android build template and signing keys
+android/build/
+*.keystore
+*.jks
+*.apk
+*.aab
+
+# iOS / desktop export output
+*.ipa
+*.xcarchive
+build/
+exports/
+
+# Mono / C# (in case it's ever used)
+.mono/
+mono_crash.*.json
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp

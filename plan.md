@@ -1,0 +1,97 @@
+# Implementation Plan: MVP Prototype
+
+Goal: build the MVP prototype described in [notes.md](notes.md): 1 map, 1 character,
+3 towers, 4 enemies, about 15 cards and 10 waves, with placeholder art.
+
+Each task lists the tasks it depends on in parentheses.
+
+**Status markers:** `[ ]` to do · `[~]` in progress · `[?]` awaiting sign-off · `[x]` done.
+See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
+
+**Assumptions for open questions** (revisit if any decision changes):
+- Towers are placed by playing tower cards.
+- Cards are played only during the build phase, not during waves.
+- Cards cost Sugar, which refills each round, and there is no other currency.
+- Towers can't be moved or sold.
+
+---
+
+## Phase 0: Project setup
+- [x] **T1** Create the Godot 4 project with folders (`scenes/`, `scripts/`, `data/`, `assets/`) and a `.gitignore`.
+- [ ] **T2** Configure display settings: sensor-landscape orientation, a 1920×1080 base resolution, and stretch/aspect settings so it scales to different phones. (T1)
+- [ ] **T3** Set up the Android export (SDK, signing key, export preset) and run the empty project on a real phone. (T2)
+
+## Phase 1: Map & grid
+- [ ] **T4** Grid model: width and height, a state for each cell (buildable / blocked / path), and conversion between grid and screen coordinates. (T1)
+- [ ] **T5** Map scene that draws a 16×9 grid with placeholder tiles. (T4)
+- [ ] **T6** Define the enemy path through the grid and mark path cells as unbuildable. (T5)
+- [ ] **T7** Camera fits the grid to the screen while respecting the notch/safe area. (T5)
+- [ ] **T8** Touch input: tapping a cell selects and highlights it. (T5)
+
+## Phase 2: Enemies
+- [ ] **T9** Enemy data definition: health, speed, and how many lives it costs if it escapes. (T1)
+- [ ] **T10** Enemy scene: follows the path, takes damage, dies at 0 health. (T6, T9)
+- [ ] **T11** Health bar shown above enemies. (T10)
+- [ ] **T12** Lives system: an enemy reaching the end subtracts lives, and the game signals "game over" at 0. (T10)
+- [ ] **T13** Define Pea Pod, Carrot and Potato. (T9)
+- [ ] **T14** Onion: splits into smaller onions when defeated. (T10)
+
+## Phase 3: Towers
+- [ ] **T15** Tower data definition: range, damage, fire rate, projectile type. (T1)
+- [ ] **T16** Tower placement: put a tower on a valid cell and reject path or occupied cells. (T4, T15)
+- [ ] **T17** Tower targeting: pick the enemy in range that is furthest along the path. (T10, T16)
+- [ ] **T18** Projectile: travels to its target and deals damage. (T17)
+- [ ] **T19** Jellybean Shooter (basic single-target tower). (T18)
+- [ ] **T20** Lollipop Catapult (area damage). (T18)
+- [ ] **T21** Slow effect on enemies, then the Cotton Candy Cloud tower that applies it. (T17)
+
+## Phase 4: Waves
+- [ ] **T22** Wave data definition: groups of enemies, each with an enemy type, count and spawn interval. (T9)
+- [ ] **T23** Wave spawner: spawns a wave and signals when every enemy is dead or has escaped. (T10, T22)
+- [ ] **T24** Semi-random wave generator that uses a difficulty budget growing each wave. (T22)
+- [ ] **T25** Next-wave preview data: which enemy types are coming. (T24)
+
+## Phase 5: Run flow
+- [ ] **T26** Run controller that cycles Build → Wave → Reward → Build; win after wave 10, lose at 0 lives. (T12, T23)
+- [ ] **T27** "Start Wave" button that ends the build phase. (T26)
+
+## Phase 6: Cards
+- [ ] **T28** Card data definition: name, Sugar cost, type, rarity, effect. (T1)
+- [ ] **T29** Card effect system: each card declares its target (a cell, a tower, the next wave, or none) and applies its effect. (T28)
+- [ ] **T30** Deck logic: draw, discard and exhaust piles, shuffling, drawing 5 each build phase. (T28)
+- [ ] **T31** Sugar: refills each round and is spent to play cards. (T26)
+- [ ] **T32** Hand UI: cards along the screen edge; tap a card, then tap a target. (T8, T30)
+- [ ] **T33** Tower cards: playing one places its tower. (T16, T29)
+- [ ] **T34** Upgrade cards: boost one tower's stats. (T29)
+- [ ] **T35** Sabotage cards: weaken the next wave, for example lower its health or speed. (T24, T29)
+- [ ] **T36** Write about 15 card definitions. (T33–T35)
+
+## Phase 7: Rewards & character
+- [ ] **T37** Reward screen: offer 3 random cards and add the one picked to the deck. (T26, T36)
+- [ ] **T38** Character data definition: name, starter deck (10 cards), passive ability. (T36)
+- [ ] **T39** First character with its passive ability. (T38)
+- [ ] **T40** Character select screen, built to hold 3–5 characters but showing one for now. (T38)
+
+## Phase 8: UI, persistence & polish
+- [ ] **T41** HUD showing lives, Sugar, wave number and the next-wave preview. (T25, T31)
+- [ ] **T42** Screen flow: main menu → character select → run → win/lose screen → menu. (T26, T40)
+- [ ] **T43** Save the run after each round and resume it on relaunch. (T26, T30)
+- [ ] **T44** Placeholder art: simple, distinct shapes and colors for candy and veggies. (T13, T19–T21)
+- [ ] **T45** Debug tools: skip wave, add any card, 2× game speed. (T26)
+
+## Phase 9: Playtest
+- [ ] **T46** Build to Android and play full runs. (all of the above)
+- [ ] **T47** Balance pass: tune card costs, tower stats and the wave budget based on playtesting. (T46)
+
+---
+
+## After the MVP
+To break into small tasks once the prototype has been playtested:
+- More characters, towers, enemies and maps
+- Boss waves
+- Card rarity weighting and deck trimming
+- Meta-progression
+- Real art and animation
+- Audio
+- iOS and PC ports
+- Monetization
