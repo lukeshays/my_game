@@ -30,14 +30,14 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 
 ## Phase 2: Enemies
 - [x] **T9** Enemy data definition: health, speed, and how many lives it costs if it escapes. (T1)
-- [ ] **T10** Enemy scene: follows the path, takes damage, dies at 0 health. (T6, T9)
+- [x] **T10** Enemy scene: follows the path, takes damage, dies at 0 health. (T6, T9)
 - [ ] **T11** Health bar shown above enemies. (T10)
 - [ ] **T12** Lives system: an enemy reaching the end subtracts lives, and the game signals "game over" at 0. (T10)
 - [x] **T13** Define Pea Pod, Carrot and Potato. (T9)
 - [ ] **T14** Onion: splits into smaller onions when defeated. (T10)
 
 ## Phase 3: Towers
-- [ ] **T15** Tower data definition: range, damage, fire rate, projectile type. (T1)
+- [x] **T15** Tower data definition: range, damage, fire rate, projectile type. (T1)
 - [ ] **T16** Tower placement: put a tower on a valid cell and reject path or occupied cells. (T4, T15)
 - [ ] **T17** Tower targeting: pick the enemy in range that is furthest along the path. (T10, T16)
 - [ ] **T18** Projectile: travels to its target and deals damage. (T17)
