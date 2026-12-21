@@ -33,7 +33,7 @@ deck building, run structure).
 | Engine | Godot |
 | Launch platform | Android |
 | Later platforms | iPhone, then PC |
-| Orientation | Landscape only on mobile |
+| Orientation | Landscape only on mobile, fixed: it does not flip when the phone is rotated |
 | Language | **[Proposal]** GDScript (fastest iteration in Godot) |
 | Target hardware | **[Proposal]** Mid-range Android phones from about 2020 onward; 60 fps target |
 
@@ -42,8 +42,6 @@ deck building, run structure).
   waves so content can be added without code changes.
 - Build for touch input first; plan the UI so it scales to mouse/keyboard for PC.
 - Save runs between rounds so mobile players can quit and resume.
-- Set Godot's handheld orientation to *sensor landscape* so the game works with the
-  phone rotated either way.
 - Keep important UI clear of phone notches and camera cutouts (safe areas).
 
 ---
