@@ -34,3 +34,6 @@ Thumbs.db
 desktop.ini
 *~
 *.swp
+
+# Gradle build template installed by Godot (not customized yet)
+android/
