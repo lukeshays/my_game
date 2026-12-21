@@ -23,13 +23,13 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 
 ## Phase 1: Map & grid
 - [x] **T4** Grid model: width and height, a state for each cell (buildable / blocked / path), and conversion between grid and screen coordinates. (T1)
-- [ ] **T5** Map scene that draws a 16×9 grid with placeholder tiles. (T4)
+- [x] **T5** Map scene that draws a 16×9 grid with placeholder tiles. (T4)
 - [ ] **T6** Define the enemy path through the grid and mark path cells as unbuildable. (T5)
 - [ ] **T7** Camera fits the grid to the screen while respecting the notch/safe area. (T5)
 - [ ] **T8** Touch input: tapping a cell selects and highlights it. (T5)
 
 ## Phase 2: Enemies
-- [ ] **T9** Enemy data definition: health, speed, and how many lives it costs if it escapes. (T1)
+- [x] **T9** Enemy data definition: health, speed, and how many lives it costs if it escapes. (T1)
 - [ ] **T10** Enemy scene: follows the path, takes damage, dies at 0 health. (T6, T9)
 - [ ] **T11** Health bar shown above enemies. (T10)
 - [ ] **T12** Lives system: an enemy reaching the end subtracts lives, and the game signals "game over" at 0. (T10)
