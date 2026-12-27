@@ -3,7 +3,7 @@ extends RefCounted
 ## Decides whether a card can be played on a target, and plays it (T29).
 ##
 ## Usage, for "tap a card, then tap a target" (T32):
-##   var player := CardPlayer.new(CardContext.new(run, placer))
+##   var player := CardPlayer.new(CardContext.new(run, placer, sugar))
 ##   player.check_card(card)             # is it playable at all? if not, why?
 ##   player.get_valid_targets(card)      # highlight these
 ##   player.check(card, target).text     # why the tapped target is refused
@@ -29,7 +29,7 @@ enum Reason {
 	OK,
 	INVALID_CARD,      ## No card, or a card without an effect.
 	WRONG_PHASE,       ## Cards are only played in the build phase.
-	NOT_ENOUGH_SUGAR,  ## T31.
+	NOT_ENOUGH_SUGAR,  ## The card costs more than context.sugar has.
 	NO_TARGET,         ## Nothing on the map can be targeted. check_card() only.
 	WRONG_TARGET_KIND, ## For example a cell for an upgrade card.
 	INVALID_TARGET,    ## The right kind, but the effect refuses it.
@@ -118,14 +118,14 @@ func play(card: CardData, target: Variant) -> bool:
 	return true
 
 
-# --- Sugar (T31 fills these in) ---
+# --- Sugar ---
 
-func _can_afford(_card: CardData) -> bool:
-	return true
+func _can_afford(card: CardData) -> bool:
+	return context.sugar.can_afford(card.sugar_cost)
 
 
-func _pay(_card: CardData) -> void:
-	pass
+func _pay(card: CardData) -> void:
+	context.sugar.spend(card.sugar_cost)
 
 
 # --- Internal ---

@@ -33,17 +33,6 @@ class NoTargetEffect extends CardEffect:
 		return []
 
 
-## Stands in for T31.
-class PayingPlayer extends CardPlayer:
-	var sugar := 0
-
-	func _can_afford(card: CardData) -> bool:
-		return card.sugar_cost <= sugar
-
-	func _pay(card: CardData) -> void:
-		sugar -= card.sugar_cost
-
-
 class FakeSpawner extends WaveSpawner:
 	var waves: Array[WaveData] = []
 
@@ -62,6 +51,7 @@ var _placer: TowerPlacer
 var _run_ctl: RunController
 var _spawner: FakeSpawner
 var _player: CardPlayer
+var _sugar: Sugar
 var _played: Array = [] # [card, target] per card_played
 
 
@@ -71,7 +61,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for test: Callable in [_test_target_kinds, _test_invalid_card, _test_phases, _test_none,
-			_test_sugar_hook, _test_place, _test_place_full_map, _test_upgrade,
+			_test_sugar, _test_sugar_free_card, _test_place, _test_place_full_map, _test_upgrade,
 			_test_upgrade_stacks, _test_upgrade_irrelevant_stat, _test_upgrade_gone_tower,
 			_test_sabotage, _test_sabotage_remove, _test_sabotage_empties_wave,
 			_test_sabotage_other_wave, _test_play_from_listener, _test_shared_resources]:
@@ -109,14 +99,17 @@ func _set_up() -> void:
 	_run_ctl.spawner = _spawner
 	_run_ctl.start_run(1)
 	_run_ctl.upcoming_wave = _wave()
-	_use_player(CardPlayer.new(CardContext.new(_run_ctl, _placer)))
-
-
-func _use_player(player: CardPlayer) -> void:
-	_player = player
+	# Plenty, so that only the Sugar tests run out.
+	_sugar = Sugar.new(1000)
+	_player = CardPlayer.new(CardContext.new(_run_ctl, _placer, _sugar))
 	_played = []
 	_player.card_played.connect(func(card: CardData, target: Variant) -> void:
 			_played.append([card, target]))
+
+
+func _set_sugar(amount: int) -> void:
+	_sugar.per_round = amount
+	_sugar.refill()
 
 
 func _wave() -> WaveData:
@@ -240,21 +233,37 @@ func _test_none() -> void:
 	_check(effect.applied == 1, "refused play doesn't apply")
 
 
-func _test_sugar_hook() -> void:
-	var player := PayingPlayer.new(CardContext.new(_run_ctl, _placer))
-	_use_player(player)
-	player.sugar = 3
+func _test_sugar() -> void:
 	var card := _place_card()
 	card.sugar_cost = 2
+	_set_sugar(3)
+	var changes := []
+	_sugar.sugar_changed.connect(func(current: int, previous: int) -> void:
+			changes.append([current, previous]))
 	_check_refused(card, PATH, R.INVALID_TARGET, "bad cell")
-	_check(player.sugar == 3, "a refused card costs nothing")
+	_check_refused(card, null, R.WRONG_TARGET_KIND, "no cell")
+	_check(_sugar.current == 3 and changes.is_empty(), "a refused card costs nothing")
 	var seen := []
-	_placer.tower_placed.connect(func(_t: Tower, _c: Vector2i) -> void: seen.append(player.sugar))
-	_check(player.play(card, FREE) and player.sugar == 1, "paid once")
+	_placer.tower_placed.connect(func(_t: Tower, _c: Vector2i) -> void: seen.append(_sugar.current))
+	_check(_player.play(card, FREE), "affordable card played")
+	_check(_sugar.current == 1 and changes == [[1, 3]], "paid exactly once")
 	_check(seen == [1], "already paid when the effect's signals fire")
 	_check_refused(card, FREE_2, R.NOT_ENOUGH_SUGAR, "too expensive")
 	_check_card_reason(card, R.NOT_ENOUGH_SUGAR, "too expensive")
-	_check(player.sugar == 1 and _placer.get_towers().size() == 1, "nothing paid or placed")
+	_check(_player.check(card, FREE_2).text == "Not enough Sugar", "says so")
+	_check(_sugar.current == 1 and _placer.get_towers().size() == 1, "nothing paid or placed")
+	card.sugar_cost = 1
+	_check(_player.play(card, FREE_2) and _sugar.current == 0, "the last Sugar can be spent")
+
+
+func _test_sugar_free_card() -> void:
+	var effect := NoTargetEffect.new()
+	var card := _card(effect)
+	card.sugar_cost = 0
+	_set_sugar(0)
+	_check_card_reason(card, R.OK, "0-cost card without Sugar")
+	_check(_player.play(card, null) and effect.applied == 1, "0-cost card played")
+	_check(_sugar.current == 0, "it costs nothing")
 
 
 func _test_place() -> void:
