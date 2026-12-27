@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless tests for towers firing, projectiles and the combat demo (T18). Run
+## Headless tests for towers firing, projectiles, area pulses (T21) and the combat demo (T18). Run
 ## from the project root:
 ##   godot --headless --script res://tests/test_projectile.gd
 ## Exits with code 0 if all checks pass, 1 otherwise.
@@ -33,7 +33,9 @@ func _run() -> void:
 			_test_single_hits_only_target, _test_splash, _test_splash_kill_removes_others,
 			_test_target_killed_in_flight, _test_target_removed_in_flight, _test_target_freed_in_flight,
 			_test_target_escaped_in_flight, _test_stop_wave_in_flight, _test_stats_fixed_at_launch,
-			_test_tower_removed_in_flight, _test_kill_through_tower]:
+			_test_tower_removed_in_flight, _test_kill_through_tower,
+			_test_pulse, _test_pulse_rate, _test_pulse_slow_lasts, _test_pulse_strongest_slow,
+			_test_pulse_kill_removes_others]:
 		_set_up()
 		test.call()
 		_map.free()
@@ -384,6 +386,82 @@ func _test_kill_through_tower() -> void:
 	_check(_shots().is_empty(), "leftover shots have landed, and no more were fired")
 
 
+# --- Area pulses (NONE towers) ---
+
+## The tower reaches 250 px from (450, 150), so x 220..680 (and a bit) on the path.
+func _test_pulse() -> void:
+	var inside: Array[Enemy] = [_enemy(225), _enemy(450), _enemy(450), _enemy(675)]
+	var outside: Array[Enemy] = [_enemy(215), _enemy(685), _enemy(900)]
+	var tower := _tower(TowerData.ProjectileType.NONE)
+	tower.update_target()
+	tower._process(STEP)
+	for enemy in inside:
+		_check(_lost(enemy) == 10.0 and enemy.get_slow() == 0.5, "pulse: hurts and slows at %s" % enemy.position.x)
+	for enemy in outside:
+		_check(_lost(enemy) == 0.0 and not enemy.is_slowed(), "pulse: nothing at %s" % enemy.position.x)
+	_check(_shots().is_empty(), "pulse: no projectile")
+	tower.damage = 0.0
+	_run_tower(tower, 1.1, STEP)
+	_check(_lost(inside[0]) == 10.0 and inside[0].is_slowed(), "pulse: a tower without damage only slows")
+
+
+func _test_pulse_rate() -> void:
+	var tower := _tower(TowerData.ProjectileType.NONE, 2.0)
+	_run_tower(tower, 3.0, STEP)
+	var enemy := _enemy(450)
+	_run_tower(tower, 9.9, STEP)
+	_check(absf(_lost(enemy) - 200.0) <= 10.0, "pulse: 2/s for 10 s, 10 damage each (got %s)" % _lost(enemy))
+
+
+## The slow holds between pulses, even slow ones, and ends after leaving.
+func _test_pulse_slow_lasts() -> void:
+	for rate: float in [0.4, 1.0, 1.5, 4.0]:
+		var tower := _tower(TowerData.ProjectileType.NONE, rate)
+		var enemy := _enemy(300, 0.1)
+		_run_tower(tower, 0.2, STEP)
+		var lapses := 0
+		for i in 600:
+			enemy.advance(STEP)
+			tower._process(STEP)
+			lapses += 0 if enemy.is_slowed() else 1
+		_check(lapses == 0, "pulse: the slow never lapses in range at %s/s (%d frames did)" % [rate, lapses])
+		_check(is_equal_approx(enemy.distance, 350.0 + 50.0), "pulse: 10 s at half of 10 px/s (got %s)" % enemy.distance)
+		enemy.distance = 900.0
+		enemy.position = _map.path.position_at(900.0)
+		var time := 0.0
+		while enemy.is_slowed() and time < 10.0:
+			enemy.advance(STEP)
+			tower._process(STEP)
+			time += STEP
+		_check(time > 0.0 and time <= tower.get_slow_seconds() + STEP, "pulse: it ends after leaving (%s s)" % time)
+		_check(tower.get_slow_seconds() >= Tower.SLOW_SECONDS, "pulse: a faster pulse doesn't shorten the slow")
+		enemy.free()
+		_placer.clear()
+
+
+func _test_pulse_strongest_slow() -> void:
+	var enemy := _enemy(450)
+	var strong := _tower(TowerData.ProjectileType.NONE)
+	var weak := _placer.place(TOWER_CELL + Vector2i(1, 0), strong.data)
+	weak.slow_amount = 0.2
+	for tower: Tower in [strong, weak]:
+		_run_tower(tower, 0.2, STEP)
+	_check(_lost(enemy) == 20.0, "pulse: damage from two towers adds up")
+	_check(enemy.get_slow() == 0.5, "pulse: slows don't, the strongest counts (got %s)" % enemy.get_slow())
+
+
+func _test_pulse_kill_removes_others() -> void:
+	var enemies: Array[Enemy] = [_enemy(440), _enemy(450), _enemy(460)]
+	enemies[0].health = 1.0
+	enemies[0].died.connect(func(_e: Enemy) -> void:
+			enemies[1].free()
+			_map.remove_child(enemies[2])
+			enemies[2].queue_free())
+	_run_tower(_tower(TowerData.ProjectileType.NONE), 0.2, STEP)
+	_check(not enemies[0].is_alive() and not is_instance_valid(enemies[1]), "pulse: the first enemy died")
+	_check(_lost(enemies[2]) == 0.0, "pulse: enemies removed by a listener are skipped")
+
+
 # --- Real frames ---
 
 func _test_real_frames() -> void:
@@ -444,6 +522,14 @@ func _test_demo() -> void:
 	_tap(map, Vector2i(3, 3))
 	var types: Array = placer.get_towers().map(func(t: Tower) -> int: return t.projectile_type)
 	_check(types == [0, 1, 0, 1], "demo: taps place the chosen type, and not on the path (got %s)" % [types])
+
+	var button: Button = demo.get_node("Hud/Bar/TowerButton")
+	button.pressed.emit()
+	_tap(map, Vector2i(5, 5))
+	var cloud := placer.get_tower_at(Vector2i(5, 5))
+	_check(cloud != null and cloud.data.id == &"cotton_candy_cloud", "demo: the third choice is the cloud")
+	button.pressed.emit()
+	_check(button.text.contains("Jellybean"), "demo: then back to the first")
 
 	Engine.time_scale = 4.0
 	_check(await _wait_until(func() -> bool: return spawner.get_stats()["killed"] >= 2), "demo: towers kill enemies")

@@ -60,7 +60,8 @@ enum ProjectileType {
 
 ## Fraction of speed removed from enemies this tower affects, from 0 (no slow)
 ## to just under 1 (almost stopped). 0.4 means enemies move at 60% speed.
-## How long a slow lasts and how slows combine is up to the tower scene (T21).
+## Only NONE towers apply it. Slows from several towers don't add up: the strongest
+## counts (Enemy.apply_slow()). Tower.get_slow_seconds() says how long one lasts.
 @export_range(0.0, 0.95, 0.05) var slow_amount: float = 0.0
 
 @export_group("Placeholder look")

@@ -26,6 +26,9 @@ func _initialize() -> void:
 	_test_damage_and_death()
 	_test_reached_exit()
 	_test_runtime_stats_are_per_instance()
+	_test_slow()
+	_test_slow_stacking()
+	_test_slow_never_stops()
 	_test_shared_data_unchanged()
 	_test_shapes()
 	_test_moves_in_tree()
@@ -205,7 +208,7 @@ func _test_runtime_stats_are_per_instance() -> void:
 	var d := _data(10.0, 1.0)
 	var a := _enemy(d)
 	var b := _enemy(d)
-	a.speed = 0.5  # e.g. a slow (T21)
+	a.speed = 0.5  # e.g. a wave's speed multiplier
 	a.take_damage(4.0)
 	_check(b.speed == 1.0 and b.health == 10.0, "changing one enemy doesn't affect another")
 	a.advance(1.0)
@@ -214,6 +217,89 @@ func _test_runtime_stats_are_per_instance() -> void:
 	_check(is_equal_approx(b.distance, 100.0), "other enemy keeps its speed")
 	a.free()
 	b.free()
+
+
+func _test_slow() -> void:
+	var d := _data(10.0, 1.0)
+	var before := _snapshot(d)
+	var e := _enemy(d)
+	_check(not e.is_slowed() and e.get_slow() == 0.0, "not slowed at first")
+	e.apply_slow(0.4, 1.0)
+	_check(e.is_slowed() and e.get_slow() == 0.4, "slowed by 40%")
+	_check(is_equal_approx(e.get_speed_px(), 60.0) and e.speed == 1.0, "walks at 60%, base speed untouched")
+	e.advance(0.5)
+	_check(is_equal_approx(e.distance, 30.0), "0.5 s slowed walks 30 px (got %s)" % e.distance)
+	# The slow ends halfway through this frame: 0.5 s at 60 px/s, 0.5 s at 100.
+	e.advance(1.0)
+	_check(is_equal_approx(e.distance, 110.0), "a slow ending mid-frame counts until then (got %s)" % e.distance)
+	_check(not e.is_slowed() and is_equal_approx(e.get_speed_px(), 100.0), "full speed afterwards")
+
+	# Refreshing restarts the time, and a shorter one doesn't cut it.
+	e.apply_slow(0.4, 1.0)
+	e.advance(0.8)
+	e.apply_slow(0.4, 1.0)
+	e.advance(0.8)
+	_check(e.is_slowed(), "a refreshed slow lasts longer")
+	e.apply_slow(0.4, 0.01)
+	e.advance(0.1)
+	_check(e.is_slowed(), "a shorter refresh doesn't cut it")
+	e.advance(0.2)
+	_check(not e.is_slowed(), "then it ends")
+	_check(_snapshot(d) == before, "slows leave the EnemyData alone")
+
+	# On top of a changed base speed, whichever comes first.
+	var a := _enemy(d)
+	a.speed *= 0.5
+	a.apply_slow(0.4, 1.0)
+	var b := _enemy(d)
+	b.apply_slow(0.4, 1.0)
+	b.speed *= 0.5
+	for enemy: Enemy in [a, b]:
+		_check(is_equal_approx(enemy.get_current_speed(), 0.3), "base x0.5 and 40% slow: 0.3 cells/s")
+		enemy.advance(1.5)
+		_check(is_equal_approx(enemy.get_current_speed(), 0.5), "the base speed remains after the slow")
+		enemy.setup(d, _small_path(), 100.0)
+		enemy.apply_slow(0.4, 1.0)
+		enemy.setup(d, _small_path(), 100.0)
+		_check(not enemy.is_slowed(), "setup() clears slows")
+		enemy.free()
+	e.take_damage(100.0)
+	e.apply_slow(0.4, 1.0)
+	_check(not e.is_slowed(), "dead enemies can't be slowed")
+	e.free()
+
+
+func _test_slow_stacking() -> void:
+	for strong_first: bool in [true, false]:
+		var e := _enemy()
+		if strong_first:
+			e.apply_slow(0.6, 1.0)
+		e.apply_slow(0.3, 2.0)
+		if not strong_first:
+			e.apply_slow(0.6, 1.0)
+		_check(e.get_slow() == 0.6, "the strongest slow wins (strong first: %s)" % strong_first)
+		e.advance(1.5)
+		_check(e.get_slow() == 0.3, "the weaker one takes over when it ends")
+		_check(is_equal_approx(e.distance, 75.0), "1 s at 40%% + 0.5 s at 70%% (got %s)" % e.distance)
+		e.advance(0.6)
+		_check(not e.is_slowed(), "until that ends too")
+		e.free()
+
+
+func _test_slow_never_stops() -> void:
+	var e := _enemy()
+	for amount: float in [0.0, -0.5]:
+		e.apply_slow(amount, 1.0)
+	e.apply_slow(0.5, 0.0)
+	e.apply_slow(0.5, -1.0)
+	_check(not e.is_slowed(), "a slow without strength or time is ignored")
+	for amount: float in [0.9, 1.0, 5.0]:
+		e.apply_slow(amount, 1.0)
+		_check(e.get_speed_px() > 0.0, "still walking with slow %s" % amount)
+	_check(e.get_slow() == Enemy.MAX_SLOW, "slows are capped")
+	e.advance(0.5)
+	_check(e.distance > 0.0, "and it gets ahead")
+	e.free()
 
 
 func _test_shared_data_unchanged() -> void:

@@ -15,8 +15,8 @@ extends Node2D
 ##
 ## Attacking: while it has a target, the tower attacks `fire_rate` times per
 ## second, starting at once if it has been idle for long enough. SINGLE and SPLASH
-## towers launch a Projectile, which does the rest. NONE towers do nothing yet:
-## see _attack_area() (T21). The cooldown counts frame deltas, so it follows
+## towers launch a Projectile, which does the rest. NONE towers send out a pulse
+## that damages and slows every enemy in range at once: see _attack_area(). The cooldown counts frame deltas, so it follows
 ## Engine.time_scale and pausing, and time left over carries into the next attack
 ## so the rate is exact at any frame rate or game speed.
 ##
@@ -42,6 +42,10 @@ const SCAN_INTERVAL := 0.1
 ## attack by a frame.
 const TIME_EPSILON := 0.000001
 
+## How long a pulse slows an enemy, so also about how long the slow lasts after it
+## leaves the range. See get_slow_seconds().
+const SLOW_SECONDS := 1.0
+
 const ProjectileScene := preload("res://scenes/towers/projectile.tscn")
 
 ## Outline drawn around the placeholder so it stands out from the tiles.
@@ -49,6 +53,14 @@ const OUTLINE_COLOR := Color(0.12, 0.08, 0.06)
 const OUTLINE_WIDTH := 5.0
 ## Corner radius of the placeholder, as a fraction of its width.
 const CORNER_FRACTION := 0.25
+## The range of a NONE tower is always visible, as a faint disc.
+const AURA_FILL_ALPHA := 0.16
+const AURA_EDGE_ALPHA := 0.6
+const AURA_EDGE_WIDTH := 3.0
+## The ring that spreads from a NONE tower with every pulse.
+const PULSE_SECONDS := 0.35
+const PULSE_WIDTH := 6.0
+const PULSE_COLOR := Color(1.0, 0.98, 0.94)
 
 ## The tower type. Read only: never change its values.
 var data: TowerData
@@ -59,7 +71,10 @@ var cell_size: float = GridModel.DEFAULT_CELL_SIZE
 
 ## This tower's own copy of its stats. Safe to change at runtime. Units and
 ## meanings are the same as in TowerData.
-var attack_range: float = 0.0
+var attack_range: float = 0.0:
+	set(value):
+		attack_range = value
+		queue_redraw() # NONE towers show their range.
 var damage: float = 0.0
 ## 0 means the tower never attacks.
 var fire_rate: float = 0.0
@@ -88,6 +103,8 @@ var _has_target := false
 var _scan_left := randf() * SCAN_INTERVAL
 ## Seconds until the next attack is allowed.
 var _cooldown := 0.0
+## Seconds the ring of the last pulse still shows.
+var _pulse_left := 0.0
 
 
 func _init() -> void:
@@ -119,6 +136,12 @@ func setup(p_data: TowerData, p_cell: Vector2i, p_cell_size: float = GridModel.D
 ## Current attack range in pixels (from this tower's own attack_range).
 func get_range_px() -> float:
 	return attack_range * cell_size
+
+
+## How long this tower's slow lasts on an enemy, from the last pulse that hit it.
+## At least one and a half pulses long, so it never lapses while the enemy stays in range.
+func get_slow_seconds() -> float:
+	return maxf(SLOW_SECONDS, 1.5 / fire_rate) if fire_rate > 0.0 else 0.0
 
 
 # --- Targeting ---
@@ -166,6 +189,9 @@ func _process(delta: float) -> void:
 	_scan_left -= delta
 	if _scan_left <= 0.0 or (_has_target and not _can_hit_target()):
 		update_target()
+	if _pulse_left > 0.0:
+		_pulse_left -= delta
+		queue_redraw()
 	_update_attack(delta)
 
 
@@ -232,19 +258,31 @@ func _launch_projectile(splash_px: float) -> void:
 	parent.add_child(projectile)
 
 
-## Hook for NONE towers (T21, Cotton Candy Cloud): called `fire_rate` times per
-## second while an enemy is in range. It should deal `damage` to, and slow, every
-## enemy in range. Does nothing yet.
+## One pulse of a NONE tower (Cotton Candy Cloud): slows and deals `damage` to
+## every enemy in range.
 func _attack_area() -> void:
-	pass
+	_pulse_left = PULSE_SECONDS
+	queue_redraw()
+	var range_squared := get_range_px() ** 2
+	# Untyped, and checked one by one: a death can end the wave, which removes the
+	# enemies still to come in this list.
+	for candidate: Variant in get_tree().get_nodes_in_group(Enemy.GROUP):
+		if is_targetable(candidate) \
+				and position.distance_squared_to(candidate.position) <= range_squared:
+			candidate.apply_slow(slow_amount, get_slow_seconds())
+			candidate.take_damage(damage)
 
 
 # --- Placeholder look (real art is T44) ---
 
-## A rounded square with a glossy stripe, like a boxy candy. Enemies are ovals,
-## capsules and triangles, so the two are easy to tell apart.
+## A rounded square with a glossy stripe, like a boxy candy, or a cloud for a NONE
+## tower. Enemies are ovals, capsules and triangles, so they are easy to tell apart.
 func _draw() -> void:
 	if data == null:
+		return
+	if projectile_type == TowerData.ProjectileType.NONE:
+		_draw_aura()
+		_draw_cloud(data.get_size_px(cell_size))
 		return
 	var width := data.get_size_px(cell_size)
 	var points := _rounded_square(width)
@@ -254,6 +292,27 @@ func _draw() -> void:
 			data.color.lightened(0.6), width * 0.1, true)
 	points.append(points[0])
 	draw_polyline(points, OUTLINE_COLOR, OUTLINE_WIDTH, true)
+
+
+func _draw_aura() -> void:
+	var radius := get_range_px()
+	draw_circle(Vector2.ZERO, radius, Color(data.color, AURA_FILL_ALPHA))
+	draw_circle(Vector2.ZERO, radius, Color(data.color, AURA_EDGE_ALPHA), false, AURA_EDGE_WIDTH, true)
+	if _pulse_left > 0.0:
+		var fade := _pulse_left / PULSE_SECONDS
+		draw_circle(Vector2.ZERO, radius * (1.0 - fade * fade), Color(PULSE_COLOR, fade), false, PULSE_WIDTH, true)
+
+
+## Overlapping puffs, about `width` wide including the outline.
+func _draw_cloud(width: float) -> void:
+	# Centre x, centre y and radius of each puff, as fractions of the width.
+	var puffs: Array[Vector3] = [Vector3(-0.27, 0.1, 0.2), Vector3(0.27, 0.1, 0.2),
+			Vector3(-0.1, -0.13, 0.23), Vector3(0.15, -0.1, 0.19), Vector3(0.0, 0.13, 0.22)]
+	for puff in puffs:
+		draw_circle(Vector2(puff.x, puff.y) * width, puff.z * width + OUTLINE_WIDTH * 0.5, OUTLINE_COLOR, true, -1.0, true)
+	for puff in puffs:
+		draw_circle(Vector2(puff.x, puff.y) * width, puff.z * width - OUTLINE_WIDTH * 0.5, data.color, true, -1.0, true)
+	draw_circle(Vector2(-0.14, -0.18) * width, width * 0.09, data.color.lightened(0.6), true, -1.0, true)
 
 
 static func _rounded_square(width: float) -> PackedVector2Array:

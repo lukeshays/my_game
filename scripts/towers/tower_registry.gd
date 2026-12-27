@@ -11,6 +11,7 @@ extends RefCounted
 const PATHS: Dictionary[StringName, String] = {
 	&"jellybean_shooter": "res://data/towers/jellybean_shooter.tres",
 	&"lollipop_catapult": "res://data/towers/lollipop_catapult.tres",
+	&"cotton_candy_cloud": "res://data/towers/cotton_candy_cloud.tres",
 }
 
 

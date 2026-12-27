@@ -4,7 +4,8 @@ extends Node2D
 ##
 ##   Tap / click a free cell   place a tower of the chosen type
 ##   Tap / click a tower       show or hide its range
-##   T, or the first button    switch between Jellybean Shooter and Lollipop Catapult
+##   T, or the first button    switch between the Jellybean Shooter, Lollipop Catapult
+##                             and Cotton Candy Cloud
 ##   Space, or the second      start the next wave, or stop the running one
 ##   F, or the third           toggle 2x speed
 ##
@@ -32,6 +33,8 @@ const SPLASH_CELL := Vector2i(5, 6)
 
 var _single := TowerRegistry.get_tower(&"jellybean_shooter")
 var _splash := TowerRegistry.get_tower(&"lollipop_catapult")
+var _cloud := TowerRegistry.get_tower(&"cotton_candy_cloud")
+var _types: Array[TowerData] = [_single, _splash, _cloud]
 var _chosen := _single
 var _lives := Lives.new()
 var _wave_number := 0
@@ -81,7 +84,7 @@ func _on_cell_selected(cell: Vector2i) -> void:
 
 
 func _switch_tower() -> void:
-	_chosen = _splash if _chosen == _single else _single
+	_chosen = _types[(_types.find(_chosen) + 1) % _types.size()]
 	_update_hud()
 
 

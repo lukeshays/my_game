@@ -25,6 +25,9 @@ func _init() -> void:
 		if TowerRegistry.get_tower(&"lollipop_catapult") != null:
 			_test_lollipop_catapult(TowerRegistry.get_tower(&"lollipop_catapult"),
 					TowerRegistry.get_tower(&"jellybean_shooter"))
+		if TowerRegistry.get_tower(&"cotton_candy_cloud") != null:
+			_test_cotton_candy_cloud(TowerRegistry.get_tower(&"cotton_candy_cloud"),
+					TowerRegistry.get_tower(&"jellybean_shooter"))
 
 	if _failures == 0:
 		print("Tower definition tests: all %d checks passed" % _checks)
@@ -43,6 +46,7 @@ func _check(cond: bool, msg: String) -> void:
 func _test_registry() -> void:
 	_check(TowerRegistry.has_id(&"jellybean_shooter"), "registry has jellybean_shooter")
 	_check(TowerRegistry.has_id(&"lollipop_catapult"), "registry has lollipop_catapult")
+	_check(TowerRegistry.has_id(&"cotton_candy_cloud"), "registry has cotton_candy_cloud")
 	_check(not TowerRegistry.has_id(&"no_such_tower"), "registry doesn't have an unknown id")
 	_check(TowerRegistry.get_tower(&"no_such_tower") == null, "an unknown id gives null")
 	var ids: Array = TowerRegistry.get_all().map(func(d: TowerData) -> StringName: return d.id if d else &"")
@@ -130,6 +134,37 @@ func _test_lollipop_catapult(data: TowerData, jellybean: TowerData) -> void:
 	_check(data.projectile_speed > fastest, "lollipop: shots outrun every enemy")
 	_check(data.attack_range / (data.projectile_speed - fastest) < data.get_fire_interval(),
 			"lollipop: a shot lands before the next one is fired")
+
+
+## Support: a clear slow, but too little damage to replace a shooter.
+func _test_cotton_candy_cloud(data: TowerData, jellybean: TowerData) -> void:
+	_check(data.display_name == "Cotton Candy Cloud", "cloud: display name")
+	_check(data.projectile_type == TowerData.ProjectileType.NONE, "cloud: no projectile")
+	_check(data.slow_amount >= 0.3 and data.slow_amount <= 0.6, "cloud: a noticeable slow (got %s)" % data.slow_amount)
+	_check(data.damage > 0.0 and data.get_dps() < jellybean.get_dps() * 0.2, "cloud: low damage (got %s dps)" % data.get_dps())
+
+	var colors: Array[Color] = [Map.BUILDABLE_COLOR, Map.PATH_COLOR]
+	for tower in TowerRegistry.get_all():
+		if tower != data:
+			colors.append(tower.color)
+	for enemy in EnemyRegistry.get_all():
+		colors.append(enemy.color)
+	for color in colors:
+		var difference := Vector3(data.color.r - color.r, data.color.g - color.g, data.color.b - color.b)
+		_check(difference.length() > 0.4, "cloud: colour is easy to tell from %s" % color)
+
+	var grid := Meadow.create_grid()
+	var path := Meadow.create_path(grid)
+	var from := grid.grid_to_world(STRIP_CELL)
+	var range_px := data.get_range_px(grid.cell_size)
+	_check(_count_passes(path, from, range_px) == 2, "cloud: covers two path passes from mid-strip")
+	# Alone in the middle of the strip it doesn't kill even the weakest enemy.
+	var inside_px := 0
+	for i in ceili(path.length):
+		inside_px += 1 if from.distance_to(path.position_at(i)) <= range_px else 0
+	var pea := EnemyRegistry.get_enemy(&"pea_pod")
+	var seconds := inside_px / (pea.get_speed_px(grid.cell_size) * (1.0 - data.slow_amount))
+	_check(seconds * data.get_dps() < pea.max_health, "cloud: a pea pod survives one cloud (%s damage)" % (seconds * data.get_dps()))
 
 
 ## How many separate stretches of the path are within `range_px` of `from`.

@@ -160,6 +160,8 @@ func _test_multipliers() -> void:
 	var e := _spawner.get_alive_enemies()[0]
 	_check(is_equal_approx(e.max_health, before[0] * 0.5) and e.health == e.max_health, "health scaled, and full")
 	_check(is_equal_approx(e.speed, before[1] * 1.5), "speed scaled")
+	e.apply_slow(0.4, 1.0)
+	_check(is_equal_approx(e.get_current_speed(), before[1] * 1.5 * 0.6), "slows come on top of the multiplier")
 	_check([PEA_POD.max_health, PEA_POD.speed] == before and e.data == PEA_POD, "EnemyData untouched")
 
 
