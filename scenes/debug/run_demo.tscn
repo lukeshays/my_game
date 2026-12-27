@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/debug/run_demo.gd" id="1_demo"]
+[ext_resource type="PackedScene" path="res://scenes/map/map.tscn" id="2_map"]
+[ext_resource type="Resource" path="res://data/maps/meadow.tres" id="3_meadow"]
+[ext_resource type="Script" path="res://scripts/towers/tower_placer.gd" id="4_placer"]
+[ext_resource type="Script" path="res://scripts/map/cell_selector.gd" id="5_selector"]
+[ext_resource type="Script" path="res://scripts/map/map_camera.gd" id="6_camera"]
+[ext_resource type="Script" path="res://scripts/debug/targeting_overlay.gd" id="7_overlay"]
+[ext_resource type="Script" path="res://scripts/waves/wave_spawner.gd" id="8_spawner"]
+[ext_resource type="Script" path="res://scripts/game/run_controller.gd" id="9_run"]
+
+[node name="RunDemo" type="Node2D"]
+script = ExtResource("1_demo")
+
+[node name="RunController" type="Node" parent="." node_paths=PackedStringArray("spawner")]
+script = ExtResource("9_run")
+spawner = NodePath("../Map/WaveSpawner")
+
+[node name="Map" parent="." instance=ExtResource("2_map")]
+map_data = ExtResource("3_meadow")
+
+[node name="TowerPlacer" type="Node2D" parent="Map"]
+script = ExtResource("4_placer")
+
+[node name="CellSelector" type="Node2D" parent="Map"]
+script = ExtResource("5_selector")
+
+[node name="TargetingOverlay" type="Node2D" parent="Map" node_paths=PackedStringArray("placer")]
+script = ExtResource("7_overlay")
+placer = NodePath("../TowerPlacer")
+show_lines = false
+
+[node name="WaveSpawner" type="Node" parent="Map"]
+script = ExtResource("8_spawner")
+
+[node name="MapCamera" type="Camera2D" parent="." node_paths=PackedStringArray("map")]
+script = ExtResource("6_camera")
+map = NodePath("../Map")
+margin_top = 90.0
+
+[node name="Hud" type="CanvasLayer" parent="."]
+
+[node name="Bar" type="HBoxContainer" parent="Hud"]
+offset_left = 24.0
+offset_top = 10.0
+offset_right = 1800.0
+offset_bottom = 80.0
+mouse_filter = 2
+theme_override_constants/separation = 24
+
+[node name="NextButton" type="Button" parent="Hud/Bar"]
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+
+[node name="Status" type="Label" parent="Hud/Bar"]
+theme_override_font_sizes/font_size = 32
