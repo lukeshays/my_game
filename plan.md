@@ -13,6 +13,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - Cards are played only during the build phase, not during waves.
 - Cards cost Sugar, which refills each round, and there is no other currency. Each round gives 3 Sugar and cards cost 0–3 (decided with T28).
 - Towers can't be moved or sold.
+- Exhausted cards are gone for the rest of the run, not just the current wave (decided with T30).
 
 ---
 
@@ -57,8 +58,8 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 
 ## Phase 6: Cards
 - [x] **T28** Card data definition: name, Sugar cost, type, rarity, effect. (T1)
-- [ ] **T29** Card effect system: each card declares its target (a cell, a tower, the next wave, or none) and applies its effect. (T28)
-- [ ] **T30** Deck logic: draw, discard and exhaust piles, shuffling, drawing 5 each build phase. (T28)
+- [x] **T29** Card effect system: each card declares its target (a cell, a tower, the next wave, or none) and applies its effect. (T28)
+- [x] **T30** Deck logic: draw, discard and exhaust piles, shuffling, drawing 5 each build phase. (T28)
 - [ ] **T31** Sugar: refills each round and is spent to play cards. (T26)
 - [ ] **T32** Hand UI: cards along the screen edge; tap a card, then tap a target. (T8, T30)
 - [ ] **T33** Tower cards: playing one places its tower. (T16, T29)
