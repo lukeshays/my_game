@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/game/run_controller.gd" id="9_run"]
 [ext_resource type="Script" path="res://scripts/ui/card_target_overlay.gd" id="10_targets"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hand_view.tscn" id="11_hand"]
+[ext_resource type="PackedScene" path="res://scenes/ui/start_wave_button.tscn" id="12_start"]
 
 [node name="HandDemo" type="Node2D"]
 script = ExtResource("1_demo")
@@ -60,5 +61,7 @@ theme_override_font_sizes/font_size = 28
 
 [node name="Status" type="Label" parent="Hud/Bar"]
 theme_override_font_sizes/font_size = 26
+
+[node name="StartWaveButton" parent="Hud" instance=ExtResource("12_start")]
 
 [node name="HandView" parent="Hud" instance=ExtResource("11_hand")]

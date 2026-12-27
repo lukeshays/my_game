@@ -5,7 +5,9 @@ extends Node2D
 ##   Tap a highlighted target  play the selected card there
 ##   "Play on the next wave"   play the selected sabotage card
 ##   Tap / click a tower       without a selected card: show its range and damage
-##   Space, or the button      start the wave / skip the reward pause / new run
+##   "Start wave" (right)      start the wave
+##   "Continue" (top left)     skip the reward pause / new run
+##   Space                     whichever of those two buttons is enabled
 ##   K                         skip the running wave
 ##   F                         toggle 2x speed
 ##
@@ -29,6 +31,7 @@ const BAR_MARGIN := 16.0
 @onready var _hand: HandView = $Hud/HandView
 @onready var _bar: Control = $Hud/Bar
 @onready var _next_button: Button = $Hud/Bar/NextButton
+@onready var _start_wave: StartWaveButton = $Hud/StartWaveButton
 @onready var _status: Label = $Hud/Bar/Status
 
 var _deck := Deck.new()
@@ -43,6 +46,7 @@ func _ready() -> void:
 	var selection := HandSelection.new(_deck, player)
 	_targets.setup(selection)
 	_hand.setup(selection, _camera)
+	_start_wave.setup(_run, _camera)
 
 	_camera.fitted.connect(func(_fit: MapCamera.Fit) -> void: _place_bar())
 	_place_bar()
@@ -111,16 +115,9 @@ func _make_cards() -> Array[CardData]:
 
 func _on_phase_changed(phase: RunController.Phase, _previous: RunController.Phase) -> void:
 	_reward_left = REWARD_PAUSE
-	match phase:
-		RunController.Phase.BUILD:
-			_next_button.text = "Start wave\n(Space)"
-		RunController.Phase.REWARD:
-			_next_button.text = "Continue\n(Space)"
-		RunController.Phase.WON, RunController.Phase.LOST:
-			_next_button.text = "New run\n(Space)"
-		_:
-			_next_button.text = "Wave\nrunning"
-	_next_button.disabled = phase == RunController.Phase.WAVE
+	var run_over := phase in [RunController.Phase.WON, RunController.Phase.LOST]
+	_next_button.text = "New run\n(Space)" if run_over else "Continue\n(Space)"
+	_next_button.disabled = not run_over and phase != RunController.Phase.REWARD
 
 
 ## The bar is in the column that the camera's left margin keeps free.
