@@ -8,9 +8,29 @@ extends Node2D
 ## The TowerData resource is shared by every tower of its type and is never
 ## modified. Read stats from the tower, not from `data`, when attacking.
 ##
-## A tower doesn't attack yet: targeting is T17 and projectiles are T18. Range is
-## measured from `position` (the cell's centre), in the same map-local space as
-## Enemy.position.
+## Targeting: `target` is the living enemy in range that is furthest along the
+## path. It follows the leader, so it switches when another enemy in range
+## overtakes, not only when the target dies, escapes or leaves range. Listen to
+## target_changed, or read `target` when attacking. A tower doesn't attack yet:
+## projectiles are T18.
+##
+## Looking at every enemy is the expensive part (20 towers x 50 enemies), so each
+## tower does it only every SCAN_INTERVAL seconds. A lost target is noticed and
+## replaced at once; only a new arrival or an overtake can wait that long.
+##
+## Range is measured from `position` (the cell's centre) to Enemy.position. Both
+## must be in the same map-local space: enemies are children of the Map, and
+## towers of a TowerPlacer at the Map's origin. The enemy's radius is not
+## counted. That matches TowerData.attack_range (1.0 reaches the centre of the
+## next cell), keeps the drawn range circle exact and treats all enemy sizes alike.
+
+## Emitted when the target changes, and only then. `new_target` is null when no
+## enemy is left in range. If the target dies while another enemy is in range,
+## this fires once, with the replacement.
+signal target_changed(new_target: Enemy)
+
+## Seconds between full scans for the best target.
+const SCAN_INTERVAL := 0.1
 
 ## Outline drawn around the placeholder so it stands out from the tiles.
 const OUTLINE_COLOR := Color(0.12, 0.08, 0.06)
@@ -34,6 +54,26 @@ var projectile_type := TowerData.ProjectileType.SINGLE
 var projectile_speed: float = 0.0
 var splash_radius: float = 0.0
 var slow_amount: float = 0.0
+
+## The enemy to attack, or null. Never a dead, escaped or freed enemy, so it is
+## safe to use without further checks. Read only.
+var target: Enemy:
+	get:
+		return _target if is_targetable(_target) else null
+
+## May be a freed enemy until the next update. Use `target` instead.
+var _target: Enemy
+## Tells "no target" apart from "target was freed", which must still be reported.
+var _has_target := false
+## Seconds until the next full scan. Starts random so that towers created in the
+## same frame (a restored save) don't all scan in the same frame ever after.
+var _scan_left := randf() * SCAN_INTERVAL
+
+
+func _init() -> void:
+	# Run after the enemies (priority 0), so targets are picked from where they
+	# are this frame.
+	process_priority = 1
 
 
 ## Prepares the tower: remembers its cell and copies the stats from `p_data`.
@@ -59,6 +99,83 @@ func setup(p_data: TowerData, p_cell: Vector2i, p_cell_size: float = GridModel.D
 ## Current attack range in pixels (from this tower's own attack_range).
 func get_range_px() -> float:
 	return attack_range * cell_size
+
+
+# --- Targeting ---
+
+## The enemy in `candidates` that is furthest along the path and within
+## `range_px` of `from` (centre to centre, exactly on the edge counts), or null.
+## Entries that are freed, dead, escaped or not enemies are skipped. On a tie
+## `current` wins, so a tower doesn't flicker between enemies walking side by
+## side; otherwise the first in the list does.
+static func select_target(candidates: Array, from: Vector2, range_px: float, current: Enemy = null) -> Enemy:
+	var best: Enemy = null
+	var best_distance := -1.0
+	var range_squared := range_px * range_px
+	# Untyped, because assigning a freed object to a typed variable is an error.
+	for candidate: Variant in candidates:
+		if not is_targetable(candidate):
+			continue
+		var enemy: Enemy = candidate
+		if enemy.distance < best_distance or (enemy.distance == best_distance and enemy != current):
+			continue
+		if from.distance_squared_to(enemy.position) <= range_squared:
+			best = enemy
+			best_distance = enemy.distance
+	return best
+
+
+## True if `candidate` is an enemy that can be attacked: not freed or about to
+## be, dead or escaped.
+static func is_targetable(candidate: Variant) -> bool:
+	return is_instance_valid(candidate) and candidate is Enemy \
+			and candidate.is_alive() and not candidate.is_queued_for_deletion()
+
+
+## Scans all enemies and picks the target again, now. Runs by itself every
+## SCAN_INTERVAL and whenever the target dies, escapes or leaves range.
+func update_target() -> void:
+	_scan_left = SCAN_INTERVAL
+	if not is_inside_tree():
+		_set_target(null)
+		return
+	_set_target(select_target(get_tree().get_nodes_in_group(Enemy.GROUP), position, get_range_px(), target))
+
+
+func _process(delta: float) -> void:
+	_scan_left -= delta
+	if _scan_left <= 0.0 or (_has_target and not _can_hit_target()):
+		update_target()
+
+
+## Whether the current target is still alive and in range.
+func _can_hit_target() -> bool:
+	return is_targetable(_target) \
+			and position.distance_squared_to(_target.position) <= get_range_px() ** 2
+
+
+func _exit_tree() -> void:
+	_set_target(null)
+
+
+func _set_target(new_target: Enemy) -> void:
+	if is_instance_valid(_target):
+		if _target == new_target:
+			return
+		_target.died.disconnect(_on_target_lost)
+		_target.reached_exit.disconnect(_on_target_lost)
+	elif new_target == null and not _has_target:
+		return
+	_target = new_target
+	_has_target = new_target != null
+	if _has_target:
+		_target.died.connect(_on_target_lost)
+		_target.reached_exit.connect(_on_target_lost)
+	target_changed.emit(new_target)
+
+
+func _on_target_lost(_enemy: Enemy) -> void:
+	update_target()
 
 
 # --- Placeholder look (real art is T44) ---

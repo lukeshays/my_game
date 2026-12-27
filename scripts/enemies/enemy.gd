@@ -9,8 +9,9 @@ extends Node2D
 ## change those copies. The EnemyData resource is shared by every enemy of its
 ## type and is never modified.
 ##
-## Progress is `distance` (pixels walked from the path's entry point). Targeting
-## (T17) should pick the living enemy with the greatest distance.
+## Progress is `distance` (pixels walked from the path's entry point). Towers
+## find enemies through GROUP, which setup() joins, and target the living one in
+## range with the greatest distance.
 ##
 ## Removal: the enemy frees itself. When it dies or reaches the exit it stops,
 ## emits died or reached_exit (listeners run straight away, while the enemy is
@@ -27,6 +28,9 @@ signal died(enemy: Enemy)
 signal reached_exit(enemy: Enemy)
 ## Emitted when health changes (for the health bar, T11).
 signal health_changed(health: float, max_health: float)
+
+## Scene tree group every enemy is in, so towers can find them.
+const GROUP := &"enemies"
 
 ## Outline drawn around every placeholder shape so it stands out from the path.
 const OUTLINE_COLOR := Color(0.12, 0.08, 0.06)
@@ -66,6 +70,7 @@ func setup(p_data: EnemyData, p_path: EnemyPath, p_cell_size: float = GridModel.
 	speed = data.speed
 	distance = 0.0
 	_alive = true
+	add_to_group(GROUP)
 	name = String(data.id).to_pascal_case() if data.id != &"" else name
 	position = path.position_at(distance)
 	queue_redraw()
