@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="WaveData" format=3]
+
+[ext_resource type="Script" uid="uid://bw2ylbed3a7ah" path="res://scripts/waves/wave_data.gd" id="1_wave"]
+[ext_resource type="Script" uid="uid://btr1bu5qlcvag" path="res://scripts/waves/wave_group.gd" id="2_group"]
+[ext_resource type="Resource" path="res://data/enemies/pea_pod.tres" id="3_pea_pod"]
+[ext_resource type="Resource" path="res://data/enemies/carrot.tres" id="4_carrot"]
+[ext_resource type="Resource" path="res://data/enemies/potato.tres" id="5_potato"]
+
+[sub_resource type="Resource" id="group_pea_pod"]
+script = ExtResource("2_group")
+enemy = ExtResource("3_pea_pod")
+count = 8
+spawn_interval = 0.8
+start_delay = 0.0
+
+[sub_resource type="Resource" id="group_carrot"]
+script = ExtResource("2_group")
+enemy = ExtResource("4_carrot")
+count = 4
+spawn_interval = 0.6
+start_delay = 2.0
+
+[sub_resource type="Resource" id="group_potato"]
+script = ExtResource("2_group")
+enemy = ExtResource("5_potato")
+count = 1
+spawn_interval = 1.0
+start_delay = 2.0
+
+[resource]
+script = ExtResource("1_wave")
+groups = Array[ExtResource("2_group")]([SubResource("group_pea_pod"), SubResource("group_carrot"), SubResource("group_potato")])
+health_multiplier = 1.0
+speed_multiplier = 1.0
