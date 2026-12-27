@@ -380,6 +380,7 @@ func _test_bad_saves() -> void:
 		bad.append(missing)
 	for change: Array in [["phase", "wave"], ["phase", 1], ["wave_number", 0], ["wave_number", 11],
 			["wave_number", "2"], ["run_seed", null], ["lives", {}], ["lives", {"current": 0, "max_lives": 20}],
+			["seen_enemies", "carrot"], ["seen_enemies", [1]],
 			["upcoming_wave", {}], ["upcoming_wave", {"groups": [{"enemy": "cake"}]}],
 			["upcoming_wave", {"groups": [], "extra": 1, "health_multiplier": 1.0}]]:
 		var d := good.duplicate(true)

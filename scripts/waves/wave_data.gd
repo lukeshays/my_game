@@ -11,6 +11,10 @@ extends Resource
 ## Changing a wave (sabotage cards): a wave loaded from a .tres is shared,
 ## so take a copy() and change that. Weaken it with health_multiplier,
 ## slow_down() or remove_enemy_type(). Never edit the EnemyData: every wave shares it.
+##
+## Those three emit `changed` (from Resource), so the preview can be refreshed. One
+## card can emit it more than once. Code that edits `groups` or a WaveGroup
+## directly has to call emit_changed() itself.
 
 ## Sabotage can't bring speed_multiplier below this. The strongest tower slow
 ## (Enemy.MAX_SLOW) comes on top of it, and since both only scale the speed, an
@@ -22,10 +26,18 @@ const MIN_SABOTAGED_SPEED := 0.5
 @export_group("Modifiers")
 ## Scales every enemy's health in this wave. The spawner (T23) applies it to the
 ## enemy instance's own max_health and health, after Enemy.setup().
-@export_range(0.05, 10.0, 0.05, "or_greater") var health_multiplier: float = 1.0
+@export_range(0.05, 10.0, 0.05, "or_greater") var health_multiplier: float = 1.0:
+	set(value):
+		if value != health_multiplier:
+			health_multiplier = value
+			emit_changed()
 
 ## Scales every enemy's speed in this wave, applied the same way.
-@export_range(0.05, 10.0, 0.05, "or_greater") var speed_multiplier: float = 1.0
+@export_range(0.05, 10.0, 0.05, "or_greater") var speed_multiplier: float = 1.0:
+	set(value):
+		if value != speed_multiplier:
+			speed_multiplier = value
+			emit_changed()
 
 
 ## Number of enemies the wave sends. Doesn't include those that appear when one
@@ -101,7 +113,9 @@ func remove_enemy_type(id: StringName) -> int:
 			removed += g.count
 		else:
 			kept.append(g)
-	groups = kept
+	if kept.size() != groups.size():
+		groups = kept
+		emit_changed()
 	return removed
 
 

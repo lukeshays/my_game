@@ -81,6 +81,9 @@ var wave_number := 0
 var lives: Lives
 ## The wave this build phase leads to. Null outside BUILD.
 var upcoming_wave: WaveData
+## Ids of the enemy types that the waves started so far have sent, for "new" in the
+## preview. A type that sabotage removed before it ever came is still new later.
+var seen_enemies: Array[StringName] = []
 
 var _pending_signals: Array[Callable] = []
 var _emitting := false
@@ -117,6 +120,9 @@ func end_build_phase() -> bool:
 	if upcoming_wave != wave:
 		return false # A listener of the spawner ended or restarted the run.
 	upcoming_wave = null
+	for enemy in wave.get_enemy_types():
+		if not seen_enemies.has(enemy.id):
+			seen_enemies.append(enemy.id)
 	_set_phase(Phase.WAVE)
 	_queue_signal(wave_started.emit.bind(wave_number))
 	_emit_pending()
@@ -146,6 +152,12 @@ func skip_wave() -> bool:
 	return true
 
 
+## The upcoming wave as it is now, sabotage included, or null outside BUILD. A
+## snapshot: see WavePreview for when to ask for a new one.
+func get_wave_preview() -> WavePreview:
+	return WavePreview.new(upcoming_wave, seen_enemies) if upcoming_wave != null else null
+
+
 ## True when to_dict() works: between rounds of a run in progress.
 func can_save() -> bool:
 	return SAVED_PHASES.has(phase)
@@ -165,6 +177,7 @@ func to_dict() -> Dictionary:
 		"lives": lives.to_dict(),
 		# In REWARD the next wave doesn't exist yet; it follows from the seed.
 		"upcoming_wave": upcoming_wave.to_dict() if upcoming_wave != null else {},
+		"seen_enemies": seen_enemies.map(func(id: StringName) -> String: return String(id)),
 	}
 
 
@@ -189,6 +202,8 @@ func from_dict(d: Dictionary) -> bool:
 			push_error("RunController.from_dict: unusable upcoming wave")
 			return false
 	_replace_run(int(d["run_seed"]), int(d["wave_number"]), Lives.from_dict(d["lives"]))
+	for id: String in d["seen_enemies"]:
+		seen_enemies.append(StringName(id))
 	upcoming_wave = wave
 	_set_phase(saved_phase)
 	_emit_pending()
@@ -210,6 +225,9 @@ func _get_save_problem(d: Dictionary) -> String:
 		return "no usable lives"
 	if not d.get("upcoming_wave") is Dictionary:
 		return "upcoming_wave is missing"
+	var seen: Variant = d.get("seen_enemies")
+	if not (seen is Array and seen.all(func(id: Variant) -> bool: return id is String)):
+		return "no usable seen_enemies"
 	return ""
 
 
@@ -229,6 +247,7 @@ func _replace_run(p_run_seed: int, p_wave_number: int, p_lives: Lives) -> void:
 	lives.game_over.connect(_on_game_over)
 	run_seed = p_run_seed
 	wave_number = p_wave_number
+	seen_enemies = []
 
 
 func _enter_build(wave: WaveData) -> void:
