@@ -83,6 +83,7 @@ func place(cell: Vector2i, data: TowerData) -> Tower:
 	var tower: Tower = TowerScene.instantiate()
 	tower.setup(data, cell, map.grid.cell_size)
 	tower.position = map.grid.grid_to_world(cell)
+	tower.projectile_parent = map
 	_towers[cell] = tower
 	add_child(tower, true)
 	tower_placed.emit(tower, cell)

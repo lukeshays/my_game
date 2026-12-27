@@ -11,8 +11,14 @@ extends Node2D
 ## Targeting: `target` is the living enemy in range that is furthest along the
 ## path. It follows the leader, so it switches when another enemy in range
 ## overtakes, not only when the target dies, escapes or leaves range. Listen to
-## target_changed, or read `target` when attacking. A tower doesn't attack yet:
-## projectiles are T18.
+## target_changed, or read `target` when attacking.
+##
+## Attacking: while it has a target, the tower attacks `fire_rate` times per
+## second, starting at once if it has been idle for long enough. SINGLE and SPLASH
+## towers launch a Projectile, which does the rest. NONE towers do nothing yet:
+## see _attack_area() (T21). The cooldown counts frame deltas, so it follows
+## Engine.time_scale and pausing, and time left over carries into the next attack
+## so the rate is exact at any frame rate or game speed.
 ##
 ## Looking at every enemy is the expensive part (20 towers x 50 enemies), so each
 ## tower does it only every SCAN_INTERVAL seconds. A lost target is noticed and
@@ -32,6 +38,12 @@ signal target_changed(new_target: Enemy)
 ## Seconds between full scans for the best target.
 const SCAN_INTERVAL := 0.1
 
+## Cooldowns this close to 0 are over. Keeps rounding errors from delaying an
+## attack by a frame.
+const TIME_EPSILON := 0.000001
+
+const ProjectileScene := preload("res://scenes/towers/projectile.tscn")
+
 ## Outline drawn around the placeholder so it stands out from the tiles.
 const OUTLINE_COLOR := Color(0.12, 0.08, 0.06)
 const OUTLINE_WIDTH := 5.0
@@ -49,11 +61,17 @@ var cell_size: float = GridModel.DEFAULT_CELL_SIZE
 ## meanings are the same as in TowerData.
 var attack_range: float = 0.0
 var damage: float = 0.0
+## 0 means the tower never attacks.
 var fire_rate: float = 0.0
 var projectile_type := TowerData.ProjectileType.SINGLE
 var projectile_speed: float = 0.0
 var splash_radius: float = 0.0
 var slow_amount: float = 0.0
+
+## Node that launched projectiles are added to. It must share the enemies' local
+## space, so TowerPlacer sets it to the Map. Shots are not children of the tower,
+## because they should fly on if it is removed. Defaults to the tower's parent.
+var projectile_parent: Node
 
 ## The enemy to attack, or null. Never a dead, escaped or freed enemy, so it is
 ## safe to use without further checks. Read only.
@@ -68,6 +86,8 @@ var _has_target := false
 ## Seconds until the next full scan. Starts random so that towers created in the
 ## same frame (a restored save) don't all scan in the same frame ever after.
 var _scan_left := randf() * SCAN_INTERVAL
+## Seconds until the next attack is allowed.
+var _cooldown := 0.0
 
 
 func _init() -> void:
@@ -146,6 +166,7 @@ func _process(delta: float) -> void:
 	_scan_left -= delta
 	if _scan_left <= 0.0 or (_has_target and not _can_hit_target()):
 		update_target()
+	_update_attack(delta)
 
 
 ## Whether the current target is still alive and in range.
@@ -176,6 +197,46 @@ func _set_target(new_target: Enemy) -> void:
 
 func _on_target_lost(_enemy: Enemy) -> void:
 	update_target()
+
+
+# --- Attacking ---
+
+## Counts down the cooldown and attacks when it is over and there is a target.
+func _update_attack(delta: float) -> void:
+	if fire_rate <= 0.0:
+		return
+	# A tower that is ready and waiting stays at 0: idle time is not saved up.
+	if _cooldown > 0.0:
+		_cooldown -= delta
+	# More than one attack if the frame was longer than the fire interval.
+	while _cooldown <= TIME_EPSILON and target != null:
+		_cooldown += 1.0 / fire_rate
+		_attack()
+	_cooldown = maxf(_cooldown, 0.0)
+
+
+func _attack() -> void:
+	match projectile_type:
+		TowerData.ProjectileType.SINGLE:
+			_launch_projectile(0.0)
+		TowerData.ProjectileType.SPLASH:
+			_launch_projectile(splash_radius * cell_size)
+		TowerData.ProjectileType.NONE:
+			_attack_area()
+
+
+func _launch_projectile(splash_px: float) -> void:
+	var projectile: Projectile = ProjectileScene.instantiate()
+	projectile.setup(position, target, damage, projectile_speed * cell_size, splash_px, data.color)
+	var parent := projectile_parent if projectile_parent != null else get_parent()
+	parent.add_child(projectile)
+
+
+## Hook for NONE towers (T21, Cotton Candy Cloud): called `fire_rate` times per
+## second while an enemy is in range. It should deal `damage` to, and slow, every
+## enemy in range. Does nothing yet.
+func _attack_area() -> void:
+	pass
 
 
 # --- Placeholder look (real art is T44) ---

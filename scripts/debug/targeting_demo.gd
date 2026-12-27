@@ -1,6 +1,7 @@
 extends Node2D
 ## Debug demo for tower targeting (T17): enemies walk the meadow path in a loop
-## and a red line joins each tower to its target. Towers don't shoot yet (T18).
+## and a red line joins each tower to its target. Towers here only aim; see
+## combat_demo.tscn for shooting.
 ##
 ## - Tap a free cell to place a tower. Its range circle stays on while its cell
 ##   is selected; tap a tower to show its range, tap it again to hide it.
@@ -35,6 +36,7 @@ var _timer := 0.0
 func _ready() -> void:
 	_selector.cell_selected.connect(_on_cell_selected)
 	_selector.cell_deselected.connect(func(_cell: Vector2i) -> void: _overlay.selected_tower = null)
+	_placer.tower_placed.connect(func(tower: Tower, _cell: Vector2i) -> void: tower.fire_rate = 0.0)
 	for cell in START_CELLS:
 		_placer.place(cell, _tower_data)
 	_spawn()
