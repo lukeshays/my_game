@@ -50,7 +50,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T22** Wave data definition: groups of enemies, each with an enemy type, count and spawn interval. (T9)
 - [x] **T23** Wave spawner: spawns a wave and signals when every enemy is dead or has escaped. (T10, T22)
 - [x] **T24** Semi-random wave generator that uses a difficulty budget growing each wave. (T22)
-- [ ] **T25** Next-wave preview data: which enemy types are coming. (T24)
+- [x] **T25** Next-wave preview data: which enemy types are coming. (T24)
 
 ## Phase 5: Run flow
 - [x] **T26** Run controller that cycles Build → Wave → Reward → Build; win after wave 10, lose at 0 lives. (T12, T23)
@@ -65,7 +65,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T33** Tower, upgrade and sabotage cards end to end (T29 already made all three effects work): save tower upgrades in placements, put a floor on stacked speed sabotage, and a card demo that plays them. (T29, T32)
 - **T34** *(merged into T33)*
 - **T35** *(merged into T33)*
-- [ ] **T36** Write about 15 card definitions. (T33)
+- [~] **T36** Write about 15 card definitions. (T33) *(agent: t36-cards)*
 
 ## Phase 7: Rewards & character
 - [ ] **T37** Reward screen: offer 3 random cards and add the one picked to the deck. (T26, T36)
