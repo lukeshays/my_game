@@ -39,7 +39,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 ## Phase 3: Towers
 - [x] **T15** Tower data definition: range, damage, fire rate, projectile type. (T1)
 - [x] **T16** Tower placement: put a tower on a valid cell and reject path or occupied cells. (T4, T15)
-- [ ] **T17** Tower targeting: pick the enemy in range that is furthest along the path. (T10, T16)
+- [x] **T17** Tower targeting: pick the enemy in range that is furthest along the path. (T10, T16)
 - [ ] **T18** Projectile: travels to its target and deals damage. (T17)
 - [ ] **T19** Jellybean Shooter (basic single-target tower). (T18)
 - [ ] **T20** Lollipop Catapult (area damage). (T18)
@@ -47,7 +47,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 
 ## Phase 4: Waves
 - [x] **T22** Wave data definition: groups of enemies, each with an enemy type, count and spawn interval. (T9)
-- [ ] **T23** Wave spawner: spawns a wave and signals when every enemy is dead or has escaped. (T10, T22)
+- [x] **T23** Wave spawner: spawns a wave and signals when every enemy is dead or has escaped. (T10, T22)
 - [ ] **T24** Semi-random wave generator that uses a difficulty budget growing each wave. (T22)
 - [ ] **T25** Next-wave preview data: which enemy types are coming. (T24)
 
