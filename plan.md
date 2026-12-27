@@ -11,7 +11,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 **Assumptions for open questions** (revisit if any decision changes):
 - Towers are placed by playing tower cards.
 - Cards are played only during the build phase, not during waves.
-- Cards cost Sugar, which refills each round, and there is no other currency.
+- Cards cost Sugar, which refills each round, and there is no other currency. Each round gives 3 Sugar and cards cost 0–3 (decided with T28).
 - Towers can't be moved or sold.
 
 ---
@@ -42,7 +42,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T17** Tower targeting: pick the enemy in range that is furthest along the path. (T10, T16)
 - [x] **T18** Projectile: travels to its target and deals damage. (T17)
 - [x] **T19** Jellybean Shooter (basic single-target tower). (T18)
-- [ ] **T20** Lollipop Catapult (area damage). (T18)
+- [x] **T20** Lollipop Catapult (area damage). (T18)
 - [ ] **T21** Slow effect on enemies, then the Cotton Candy Cloud tower that applies it. (T17)
 
 ## Phase 4: Waves
@@ -56,7 +56,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [ ] **T27** "Start Wave" button that ends the build phase. (T26)
 
 ## Phase 6: Cards
-- [ ] **T28** Card data definition: name, Sugar cost, type, rarity, effect. (T1)
+- [x] **T28** Card data definition: name, Sugar cost, type, rarity, effect. (T1)
 - [ ] **T29** Card effect system: each card declares its target (a cell, a tower, the next wave, or none) and applies its effect. (T28)
 - [ ] **T30** Deck logic: draw, discard and exhaust piles, shuffling, drawing 5 each build phase. (T28)
 - [ ] **T31** Sugar: refills each round and is spent to play cards. (T26)
