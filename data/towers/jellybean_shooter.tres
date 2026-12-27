@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="TowerData" format=3]
+
+[ext_resource type="Script" uid="uid://dkg0d5p4vdlq6" path="res://scripts/towers/tower_data.gd" id="1_tower"]
+
+[resource]
+script = ExtResource("1_tower")
+id = &"jellybean_shooter"
+display_name = "Jellybean Shooter"
+attack_range = 2.5
+damage = 4.0
+fire_rate = 2.0
+projectile_type = 0
+projectile_speed = 10.0
+splash_radius = 0.0
+slow_amount = 0.0
+color = Color(0, 0.706, 0.847, 1)
+size = 0.7
