@@ -1,0 +1,149 @@
+extends Node2D
+## Debug demo for the hand UI (T32): a whole run played with cards.
+##
+##   Tap / click a card        select it; again, or empty space, to cancel
+##   Tap a highlighted target  play the selected card there
+##   "Play on the next wave"   play the selected sabotage card
+##   Tap / click a tower       without a selected card: show its range and damage
+##   Space, or the button      start the wave / skip the reward pause / new run
+##   K                         skip the running wave
+##   F                         toggle 2x speed
+##
+## The deck is 5 Jellybean Shooter, 3 Sour Coating, 1 Wilt and 1 copy of Wilt that
+## exhausts, made here because no real card does yet.
+##
+## Run: open scenes/debug/hand_demo.tscn in the editor and press F6 (Run Current
+## Scene), or from the command line:
+##   godot --path <project> res://scenes/debug/hand_demo.tscn
+## Not part of the game; safe to delete once the real run screen exists.
+
+const REWARD_PAUSE := 2.0
+const BAR_MARGIN := 16.0
+
+@onready var _run: RunController = $RunController
+@onready var _placer: TowerPlacer = $Map/TowerPlacer
+@onready var _selector: CellSelector = $Map/CellSelector
+@onready var _ranges: TargetingOverlay = $Map/TargetingOverlay
+@onready var _targets: CardTargetOverlay = $Map/CardTargetOverlay
+@onready var _camera: MapCamera = $MapCamera
+@onready var _hand: HandView = $Hud/HandView
+@onready var _bar: Control = $Hud/Bar
+@onready var _next_button: Button = $Hud/Bar/NextButton
+@onready var _status: Label = $Hud/Bar/Status
+
+var _deck := Deck.new()
+var _sugar := Sugar.new()
+var _reward_left := 0.0
+
+
+func _ready() -> void:
+	SugarRunLink.link(_sugar, _run)
+	DeckRunLink.link(_deck, _run)
+	var player := CardPlayer.new(CardContext.new(_run, _placer, _sugar))
+	var selection := HandSelection.new(_deck, player)
+	_targets.setup(selection)
+	_hand.setup(selection, _camera)
+
+	_camera.fitted.connect(func(_fit: MapCamera.Fit) -> void: _place_bar())
+	_place_bar()
+	_selector.cell_selected.connect(func(cell: Vector2i) -> void:
+			_ranges.selected_tower = _placer.get_tower_at(cell))
+	_selector.cell_deselected.connect(func(_cell: Vector2i) -> void: _ranges.selected_tower = null)
+	_next_button.pressed.connect(_next)
+	_run.phase_changed.connect(_on_phase_changed)
+	player.card_played.connect(func(card: CardData, target: Variant) -> void:
+			print("Hand demo: played %s on %s" % [card.id, target]))
+	_start_run()
+
+
+func _process(delta: float) -> void:
+	if _run.phase == RunController.Phase.REWARD:
+		_reward_left -= delta
+		if _reward_left <= 0.0:
+			_run.finish_reward()
+	_status.text = _get_status()
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return
+	match key.keycode:
+		KEY_SPACE:
+			_next()
+		KEY_K:
+			if _run.phase == RunController.Phase.WAVE:
+				_run.skip_wave()
+		KEY_F:
+			Engine.time_scale = 1.0 if Engine.time_scale > 1.0 else 2.0
+
+
+func _next() -> void:
+	match _run.phase:
+		RunController.Phase.BUILD:
+			_run.end_build_phase()
+		RunController.Phase.REWARD:
+			_run.finish_reward()
+		RunController.Phase.WON, RunController.Phase.LOST:
+			_start_run()
+
+
+func _start_run() -> void:
+	_selector.deselect()
+	_placer.clear()
+	var run_seed := WaveGenerator.new_run_seed()
+	_deck.setup(_make_cards(), run_seed)
+	_run.start_run(run_seed)
+
+
+func _make_cards() -> Array[CardData]:
+	var shooter := CardRegistry.get_card(&"jellybean_shooter")
+	var coating := CardRegistry.get_card(&"sour_coating")
+	var wilt := CardRegistry.get_card(&"wilt")
+	var wilt_once: CardData = wilt.duplicate()
+	wilt_once.exhausts = true
+	return [shooter, shooter, shooter, shooter, shooter, coating, coating, coating, wilt, wilt_once]
+
+
+func _on_phase_changed(phase: RunController.Phase, _previous: RunController.Phase) -> void:
+	_reward_left = REWARD_PAUSE
+	match phase:
+		RunController.Phase.BUILD:
+			_next_button.text = "Start wave\n(Space)"
+		RunController.Phase.REWARD:
+			_next_button.text = "Continue\n(Space)"
+		RunController.Phase.WON, RunController.Phase.LOST:
+			_next_button.text = "New run\n(Space)"
+		_:
+			_next_button.text = "Wave\nrunning"
+	_next_button.disabled = phase == RunController.Phase.WAVE
+
+
+## The bar is in the column that the camera's left margin keeps free.
+func _place_bar() -> void:
+	_bar.position = _camera.get_safe_rect().position + Vector2(BAR_MARGIN, BAR_MARGIN)
+
+
+func _get_status() -> String:
+	var lines := PackedStringArray([
+		RunController.Phase.find_key(_run.phase),
+		"Wave %d/%d" % [_run.wave_number, _run.total_waves],
+		"Lives %d" % _run.lives.current,
+		"",
+		"Draw %d" % _deck.draw_pile.size(),
+		"Discard %d" % _deck.discard_pile.size(),
+		"Exhaust %d" % _deck.exhaust_pile.size(),
+	])
+	if _run.upcoming_wave != null:
+		lines.append("")
+		lines.append("Next wave:")
+		lines.append("%d enemies" % _run.upcoming_wave.get_enemy_count())
+		lines.append("%d%% health" % roundi(_run.upcoming_wave.health_multiplier * 100.0))
+	if _ranges.selected_tower != null:
+		lines.append("")
+		lines.append("Damage %s" % CardEffect.format_number(_ranges.selected_tower.damage))
+	return "\n".join(lines)

@@ -1,0 +1,62 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hand_view.gd" id="1_hand"]
+
+[sub_resource type="StyleBoxFlat" id="background"]
+bg_color = Color(0.117647, 0.0627451, 0.141176, 0.85)
+
+[sub_resource type="StyleBoxFlat" id="confirm"]
+bg_color = Color(0.239216, 0.862745, 0.517647, 1)
+border_width_left = 6
+border_width_top = 6
+border_width_right = 6
+border_width_bottom = 6
+border_color = Color(0.117647, 0.0627451, 0.141176, 1)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+
+[node name="HandView" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("1_hand")
+
+[node name="Background" type="Button" parent="."]
+focus_mode = 0
+theme_override_styles/normal = SubResource("background")
+theme_override_styles/hover = SubResource("background")
+theme_override_styles/pressed = SubResource("background")
+theme_override_styles/hover_pressed = SubResource("background")
+
+[node name="Message" type="Label" parent="."]
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+vertical_alignment = 1
+clip_text = true
+
+[node name="Sugar" type="Label" parent="."]
+theme_override_font_sizes/font_size = 40
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Cards" type="Control" parent="."]
+mouse_filter = 2
+
+[node name="Confirm" type="Button" parent="."]
+visible = false
+focus_mode = 0
+theme_override_colors/font_color = Color(0.117647, 0.0627451, 0.141176, 1)
+theme_override_colors/font_hover_color = Color(0.117647, 0.0627451, 0.141176, 1)
+theme_override_colors/font_pressed_color = Color(0.117647, 0.0627451, 0.141176, 1)
+theme_override_font_sizes/font_size = 34
+theme_override_styles/normal = SubResource("confirm")
+theme_override_styles/hover = SubResource("confirm")
+theme_override_styles/pressed = SubResource("confirm")
+theme_override_styles/hover_pressed = SubResource("confirm")
+
+[node name="ReasonTimer" type="Timer" parent="."]
+one_shot = true
