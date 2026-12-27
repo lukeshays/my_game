@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" uid="uid://co1grj1rr8mwl" path="res://scripts/cards/card_data.gd" id="1_card"]
+[ext_resource type="Script" uid="uid://d33emy11ibr8" path="res://scripts/cards/sabotage_wave_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2_effect")
+health_multiplier = 0.8
+
+[resource]
+script = ExtResource("1_card")
+id = &"wilt"
+display_name = "Wilt"
+description = "Enemies in the next wave have {health} health."
+sugar_cost = 2
+type = 2
+rarity = 1
+exhausts = false
+effect = SubResource("effect")

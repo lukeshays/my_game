@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" uid="uid://co1grj1rr8mwl" path="res://scripts/cards/card_data.gd" id="1_card"]
+[ext_resource type="Script" uid="uid://bncm4u0m0ko4i" path="res://scripts/cards/place_tower_effect.gd" id="2_effect"]
+[ext_resource type="Resource" path="res://data/towers/jellybean_shooter.tres" id="3_tower"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2_effect")
+tower = ExtResource("3_tower")
+
+[resource]
+script = ExtResource("1_card")
+id = &"jellybean_shooter"
+display_name = "Jellybean Shooter"
+description = "Place a {tower}. It deals {damage} damage, {fire_rate} times per second."
+sugar_cost = 1
+type = 0
+rarity = 0
+exhausts = false
+effect = SubResource("effect")
