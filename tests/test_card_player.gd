@@ -1,0 +1,439 @@
+extends SceneTree
+## Headless tests for CardPlayer, CardContext and applying card effects (T29).
+## Run from the project root:
+##   godot --headless --script res://tests/test_card_player.gd
+## Exits with code 0 if all checks pass, 1 otherwise.
+
+const R := CardPlayer.Reason
+
+const FREE := Vector2i(2, 2)
+const FREE_2 := Vector2i(3, 2)
+const PATH := Vector2i(1, 0)
+const BLOCKED := Vector2i(0, 1)
+
+
+## An effect without a target, which no real card has yet.
+class NoTargetEffect extends CardEffect:
+	var applied := 0
+	var problem := ""
+
+	func get_target_kind() -> TargetKind:
+		return TargetKind.NONE
+
+	func get_target_problem(_target: Variant, _context: CardContext) -> String:
+		return problem
+
+	func apply(_target: Variant, _context: CardContext) -> void:
+		applied += 1
+
+	func get_text_values() -> Dictionary[String, String]:
+		return {}
+
+	func validate() -> PackedStringArray:
+		return []
+
+
+## Stands in for T31.
+class PayingPlayer extends CardPlayer:
+	var sugar := 0
+
+	func _can_afford(card: CardData) -> bool:
+		return card.sugar_cost <= sugar
+
+	func _pay(card: CardData) -> void:
+		sugar -= card.sugar_cost
+
+
+class FakeSpawner extends WaveSpawner:
+	var waves: Array[WaveData] = []
+
+	func start_wave(wave: WaveData) -> bool:
+		waves.append(wave)
+		return true
+
+	func stop_wave() -> Dictionary:
+		return {}
+
+
+var _failures := 0
+var _checks := 0
+var _map: Map
+var _placer: TowerPlacer
+var _run_ctl: RunController
+var _spawner: FakeSpawner
+var _player: CardPlayer
+var _played: Array = [] # [card, target] per card_played
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	for test: Callable in [_test_target_kinds, _test_invalid_card, _test_phases, _test_none,
+			_test_sugar_hook, _test_place, _test_place_full_map, _test_upgrade,
+			_test_upgrade_stacks, _test_upgrade_irrelevant_stat, _test_upgrade_gone_tower,
+			_test_sabotage, _test_sabotage_remove, _test_sabotage_empties_wave,
+			_test_sabotage_other_wave, _test_play_from_listener, _test_shared_resources]:
+		_set_up()
+		test.call()
+		_run_ctl.free()
+		_spawner.free()
+		_map.free()
+	if _failures == 0:
+		print("Card player tests: all %d checks passed" % _checks)
+	else:
+		printerr("Card player tests: %d of %d checks FAILED" % [_failures, _checks])
+	quit(1 if _failures > 0 else 0)
+
+
+func _check(cond: bool, msg: String) -> void:
+	_checks += 1
+	if not cond:
+		_failures += 1
+		printerr("FAIL: " + msg)
+
+
+## A 5x4 map with one path and one blocked cell, and a run in its first build
+## phase whose wave is 4 carrots and 2 potatoes.
+func _set_up() -> void:
+	_map = Map.new()
+	_map.grid = GridModel.new(5, 4, 100.0)
+	_map.grid.set_cell_state(PATH, GridModel.CellState.PATH)
+	_map.grid.set_cell_state(BLOCKED, GridModel.CellState.BLOCKED)
+	_placer = TowerPlacer.new()
+	_map.add_child(_placer)
+	root.add_child(_map)
+	_spawner = FakeSpawner.new()
+	_run_ctl = RunController.new()
+	_run_ctl.spawner = _spawner
+	_run_ctl.start_run(1)
+	_run_ctl.upcoming_wave = _wave()
+	_use_player(CardPlayer.new(CardContext.new(_run_ctl, _placer)))
+
+
+func _use_player(player: CardPlayer) -> void:
+	_player = player
+	_played = []
+	_player.card_played.connect(func(card: CardData, target: Variant) -> void:
+			_played.append([card, target]))
+
+
+func _wave() -> WaveData:
+	var wave := WaveData.new()
+	for entry: Array in [[&"carrot", 3], [&"potato", 2], [&"carrot", 1]]:
+		var group := WaveGroup.new()
+		group.enemy = EnemyRegistry.get_enemy(entry[0])
+		group.count = entry[1]
+		wave.groups.append(group)
+	return wave
+
+
+func _card(effect: CardEffect) -> CardData:
+	var card := CardData.new()
+	card.id = &"test"
+	card.effect = effect
+	return card
+
+
+func _place_card(id := &"jellybean_shooter") -> CardData:
+	var e := PlaceTowerEffect.new()
+	e.tower = TowerRegistry.get_tower(id)
+	return _card(e)
+
+
+func _upgrade_card(multipliers: Dictionary) -> CardData:
+	var e := UpgradeTowerEffect.new()
+	for stat: String in multipliers:
+		e.set(stat + "_multiplier", multipliers[stat])
+	return _card(e)
+
+
+func _sabotage_card(health := 1.0, speed := 1.0, remove := &"") -> CardData:
+	var e := SabotageWaveEffect.new()
+	e.health_multiplier = health
+	e.speed_multiplier = speed
+	e.remove_enemy_id = remove
+	return _card(e)
+
+
+func _tower(id := &"jellybean_shooter", cell := FREE) -> Tower:
+	return _placer.place(cell, TowerRegistry.get_tower(id))
+
+
+## Checks that the target is refused for this reason, by every method.
+func _check_refused(card: CardData, target: Variant, reason: CardPlayer.Reason, msg: String) -> void:
+	var before := _played.size()
+	var result := _player.check(card, target)
+	_check(result.reason == reason, "%s: expected %s, got %s" % [msg, R.find_key(reason), R.find_key(result.reason)])
+	_check(not result.is_ok() and not result.text.is_empty(), "%s: has a text" % msg)
+	_check(not _player.can_play(card, target), "%s: can_play is false" % msg)
+	_check(not _player.play(card, target), "%s: play returns false" % msg)
+	_check(_played.size() == before, "%s: card_played not emitted" % msg)
+
+
+func _check_card_reason(card: CardData, reason: CardPlayer.Reason, msg: String) -> void:
+	var result := _player.check_card(card)
+	_check(result.reason == reason, "%s: expected %s, got %s" % [msg, R.find_key(reason), R.find_key(result.reason)])
+	_check(result.text.is_empty() == (reason == R.OK), "%s: text only when refused" % msg)
+	_check(_player.get_valid_targets(card).is_empty() == (reason != R.OK),
+			"%s: get_valid_targets agrees with check_card" % msg)
+
+
+func _test_target_kinds() -> void:
+	var tower := _tower()
+	var wave := _run_ctl.upcoming_wave
+	var cards: Array[CardData] = [_card(NoTargetEffect.new()), _place_card(),
+			_upgrade_card({"damage": 1.5}), _sabotage_card(0.8)]
+	var targets := [null, FREE_2, tower, wave]
+	for i in cards.size():
+		_check(_player.can_play(cards[i], targets[i]), "target %d fits its card" % i)
+		_check_card_reason(cards[i], R.OK, "card %d" % i)
+		for j in targets.size():
+			if i != j:
+				_check_refused(cards[i], targets[j], R.WRONG_TARGET_KIND, "card %d on target %d" % [i, j])
+		for odd: Variant in [Vector2(2, 2), "text", _map]:
+			_check_refused(cards[i], odd, R.WRONG_TARGET_KIND, "card %d on %s" % [i, odd])
+	_check(_player.get_valid_targets(cards[2]) == [tower], "upgrade: the placed tower")
+	var waves := _player.get_valid_targets(cards[3])
+	_check(waves.size() == 1 and is_same(waves[0], wave), "sabotage: the upcoming wave itself")
+
+
+func _test_invalid_card() -> void:
+	for card: CardData in [null, _card(null)]:
+		_check_refused(card, null, R.INVALID_CARD, "broken card")
+		_check_card_reason(card, R.INVALID_CARD, "broken card")
+
+
+func _test_phases() -> void:
+	var effect := NoTargetEffect.new()
+	var card := _card(effect)
+	var check_phase := func(phase: String) -> void:
+		_check(_run_ctl.phase == RunController.Phase[phase], "run is in %s" % phase)
+		_check_refused(card, null, R.WRONG_PHASE, phase)
+		_check_card_reason(card, R.WRONG_PHASE, phase)
+		_check_refused(_place_card(), FREE, R.WRONG_PHASE, "tower in %s" % phase)
+		_check_refused(_sabotage_card(0.8), _wave(), R.WRONG_PHASE, "sabotage in %s" % phase)
+	_run_ctl.end_build_phase()
+	check_phase.call("WAVE")
+	_run_ctl.skip_wave()
+	check_phase.call("REWARD")
+	_run_ctl.finish_reward()
+	_check(_player.play(card, null) and effect.applied == 1, "playable in the next build phase")
+	_run_ctl.lives.lose(999)
+	check_phase.call("LOST")
+	_check(_placer.get_towers().is_empty(), "nothing was placed")
+
+
+func _test_none() -> void:
+	var effect := NoTargetEffect.new()
+	var card := _card(effect)
+	_check(_player.get_valid_targets(card) == [null], "NONE has null as its only target")
+	_check(effect.applied == 0, "checking applies nothing")
+	_check(_player.play(card, null), "play returns true")
+	_check(effect.applied == 1, "applied exactly once")
+	_check(_played == [[card, null]], "card_played emitted once with card and target")
+	effect.problem = "Not now"
+	_check_refused(card, null, R.INVALID_TARGET, "the effect refuses")
+	_check_card_reason(card, R.NO_TARGET, "the effect refuses")
+	_check(_player.check_card(card).text == "Not now", "shows the effect's own text")
+	_check(effect.applied == 1, "refused play doesn't apply")
+
+
+func _test_sugar_hook() -> void:
+	var player := PayingPlayer.new(CardContext.new(_run_ctl, _placer))
+	_use_player(player)
+	player.sugar = 3
+	var card := _place_card()
+	card.sugar_cost = 2
+	_check_refused(card, PATH, R.INVALID_TARGET, "bad cell")
+	_check(player.sugar == 3, "a refused card costs nothing")
+	var seen := []
+	_placer.tower_placed.connect(func(_t: Tower, _c: Vector2i) -> void: seen.append(player.sugar))
+	_check(player.play(card, FREE) and player.sugar == 1, "paid once")
+	_check(seen == [1], "already paid when the effect's signals fire")
+	_check_refused(card, FREE_2, R.NOT_ENOUGH_SUGAR, "too expensive")
+	_check_card_reason(card, R.NOT_ENOUGH_SUGAR, "too expensive")
+	_check(player.sugar == 1 and _placer.get_towers().size() == 1, "nothing paid or placed")
+
+
+func _test_place() -> void:
+	var card := _place_card()
+	var cells := _player.get_valid_targets(card)
+	_check(cells.size() == 18 and FREE in cells and not PATH in cells and not BLOCKED in cells,
+			"every buildable cell is a target")
+	for cell: Vector2i in [PATH, BLOCKED, Vector2i(9, 9)]:
+		_check_refused(card, cell, R.INVALID_TARGET, "cell %s" % cell)
+	_check(_player.check(card, PATH).text == TowerPlacer.get_reason_text(TowerPlacer.Reason.PATH),
+			"shows the placer's reason")
+	_check(_player.play(card, FREE), "tower card played")
+	var tower := _placer.get_tower_at(FREE)
+	_check(_placer.get_towers().size() == 1 and tower != null and tower.data == (card.effect as PlaceTowerEffect).tower,
+			"one tower of the right type placed")
+	_check(_played == [[card, FREE]], "card_played emitted once")
+	_check_refused(card, FREE, R.INVALID_TARGET, "occupied cell")
+	_check(not FREE in _player.get_valid_targets(card), "occupied cell is no longer a target")
+
+
+func _test_place_full_map() -> void:
+	_map.grid.fill(GridModel.CellState.PATH)
+	_check_card_reason(_place_card(), R.NO_TARGET, "no buildable cell")
+
+
+func _test_upgrade() -> void:
+	var card := _upgrade_card({"damage": 1.5, "fire_rate": 0.5, "attack_range": 2.0})
+	_check_card_reason(card, R.NO_TARGET, "no towers yet")
+	var tower := _tower()
+	var other := _tower(&"jellybean_shooter", FREE_2)
+	_check(_player.get_valid_targets(card) == [tower, other], "both towers are targets")
+	_check(_player.play(card, tower), "upgrade played")
+	_check(_played == [[card, tower]], "card_played emitted once")
+	var data := tower.data
+	_check(is_equal_approx(tower.damage, data.damage * 1.5)
+			and is_equal_approx(tower.fire_rate, data.fire_rate * 0.5)
+			and is_equal_approx(tower.attack_range, data.attack_range * 2.0), "stats multiplied once")
+	_check(tower.splash_radius == data.splash_radius, "splash unchanged")
+	_check(other.damage == data.damage and other.fire_rate == data.fire_rate
+			and other.attack_range == data.attack_range, "the other tower is unchanged")
+
+
+func _test_upgrade_stacks() -> void:
+	var tower := _tower()
+	_player.play(_upgrade_card({"damage": 1.5}), tower)
+	_player.play(_upgrade_card({"damage": 2.0}), tower)
+	_check(is_equal_approx(tower.damage, tower.data.damage * 3.0), "upgrades multiply")
+
+
+func _test_upgrade_irrelevant_stat() -> void:
+	var jelly := _tower()
+	var splash := _upgrade_card({"splash_radius": 1.5})
+	_check_refused(splash, jelly, R.INVALID_TARGET, "splash on a Jellybean Shooter")
+	_check_card_reason(splash, R.NO_TARGET, "only a Jellybean Shooter")
+	_check_refused(_upgrade_card({"splash_radius": 1.5, "damage": 0.8}), jelly, R.INVALID_TARGET,
+			"only the downside would apply")
+	_check(jelly.damage == jelly.data.damage, "not weakened")
+	_check(_player.can_play(_upgrade_card({"splash_radius": 1.5, "damage": 1.2}), jelly),
+			"one useful stat is enough")
+	var lolly := _tower(&"lollipop_catapult", FREE_2)
+	_check(_player.get_valid_targets(splash) == [lolly], "only the splash tower is a target")
+	_check(_player.play(splash, lolly), "splash upgrade played")
+	_check(is_equal_approx(lolly.splash_radius, lolly.data.splash_radius * 1.5), "splash multiplied")
+	# No tower deals zero damage yet, but T21's may.
+	jelly.damage = 0.0
+	_check_refused(_upgrade_card({"damage": 1.5}), jelly, R.INVALID_TARGET, "damage on a tower without damage")
+
+
+func _test_upgrade_gone_tower() -> void:
+	var card := _upgrade_card({"damage": 1.5})
+	var tower: Variant = _tower()
+	_placer.clear()
+	_check_refused(card, tower, R.INVALID_TARGET, "removed tower")
+	tower.free()
+	_check_refused(card, tower, R.WRONG_TARGET_KIND, "freed tower")
+	var stray := Tower.new()
+	stray.setup(TowerRegistry.get_tower(&"jellybean_shooter"), FREE)
+	_tower()
+	_check_refused(card, stray, R.INVALID_TARGET, "a tower the placer doesn't know")
+	stray.free()
+
+
+func _test_sabotage() -> void:
+	var wave := _run_ctl.upcoming_wave
+	var card := _sabotage_card(0.8, 0.5)
+	_check(_player.play(card, wave), "sabotage played")
+	_check(_played.size() == 1 and _played[0][0] == card and is_same(_played[0][1], wave), "card_played emitted once")
+	_check(is_equal_approx(wave.health_multiplier, 0.8) and is_equal_approx(wave.speed_multiplier, 0.5),
+			"multipliers applied once")
+	_check(wave.get_enemy_count() == 6, "no enemies removed")
+	_player.play(card, wave)
+	_check(is_equal_approx(wave.health_multiplier, 0.64) and is_equal_approx(wave.speed_multiplier, 0.25),
+			"sabotage multiplies")
+	_check(is_same(_run_ctl.upcoming_wave, wave), "the run keeps the same wave object")
+	_run_ctl.end_build_phase()
+	_check(is_same(_spawner.waves[0], wave), "the spawner gets the sabotaged wave")
+	_run_ctl.skip_wave()
+	_run_ctl.finish_reward()
+	_check(_run_ctl.upcoming_wave.health_multiplier == 1.0, "the wave after it is not weakened")
+
+
+func _test_sabotage_remove() -> void:
+	var wave := _run_ctl.upcoming_wave
+	var absent := _sabotage_card(1.0, 1.0, &"pea_pod")
+	_check_refused(absent, wave, R.INVALID_TARGET, "enemy not in the wave")
+	_check_card_reason(absent, R.NO_TARGET, "enemy not in the wave")
+	_check(_player.check_card(absent).text.contains(EnemyRegistry.get_enemy(&"pea_pod").display_name),
+			"the text names the enemy")
+	_check(_player.play(_sabotage_card(1.0, 1.0, &"carrot"), wave), "carrots removed")
+	_check(wave.get_enemy_count() == 2 and wave.groups.size() == 1, "only the potatoes are left")
+	_check_refused(_sabotage_card(1.0, 1.0, &"carrot"), wave, R.INVALID_TARGET, "already removed")
+	_check(_player.play(_sabotage_card(0.8, 1.0, &"carrot"), wave), "playable for its other part")
+	_check(is_equal_approx(wave.health_multiplier, 0.8) and wave.get_enemy_count() == 2, "other part applied")
+
+
+func _test_sabotage_empties_wave() -> void:
+	var wave := _run_ctl.upcoming_wave
+	_player.play(_sabotage_card(1.0, 1.0, &"carrot"), wave)
+	_check(_player.play(_sabotage_card(1.0, 1.0, &"potato"), wave), "the last enemy type can be removed")
+	_check(wave.groups.is_empty(), "the wave is empty")
+	_check_card_reason(_sabotage_card(0.8), R.NO_TARGET, "nothing left to weaken")
+	_check(_run_ctl.end_build_phase(), "the run accepts the empty wave")
+
+
+func _test_sabotage_other_wave() -> void:
+	var other := _wave()
+	_check_refused(_sabotage_card(0.8), other, R.INVALID_TARGET, "a wave that isn't the upcoming one")
+	_check(other.health_multiplier == 1.0 and _run_ctl.upcoming_wave.health_multiplier == 1.0, "no wave changed")
+
+
+## A listener may play another card at once.
+func _test_play_from_listener() -> void:
+	var first := _place_card()
+	var second := _upgrade_card({"damage": 2.0})
+	_player.card_played.connect(func(card: CardData, _target: Variant) -> void:
+			if card == first:
+				_player.play(second, _placer.get_tower_at(FREE)))
+	_check(_player.play(first, FREE), "first card played")
+	var tower := _placer.get_tower_at(FREE)
+	_check(_played.size() == 2 and is_equal_approx(tower.damage, tower.data.damage * 2.0), "both played once")
+
+
+## Plays every real card and compares the shared resources before and after.
+func _test_shared_resources() -> void:
+	# Held here, because a resource nobody uses is unloaded, and would come back
+	# from disk without any change made to it.
+	var shared := _get_shared_resources()
+	var before := shared.map(_dump)
+	_tower(&"jellybean_shooter", FREE)
+	_tower(&"lollipop_catapult", FREE_2)
+	var cards := CardRegistry.get_all()
+	cards.append(_sabotage_card(0.5, 0.5, &"carrot"))
+	cards.append(_upgrade_card({"damage": 2.0, "fire_rate": 2.0, "attack_range": 2.0, "splash_radius": 2.0}))
+	for card in cards:
+		var own_before := _dump(card) + _dump(card.effect)
+		for target: Variant in _player.get_valid_targets(card):
+			_check(_player.play(card, target), "%s played on a valid target" % card.id)
+		_check(_dump(card) + _dump(card.effect) == own_before, "%s and its effect are unchanged" % card.id)
+	_check(_played.size() > cards.size(), "cards were played")
+	for i in shared.size():
+		var after := _dump(shared[i])
+		_check(after == before[i], "%s is unchanged (was %s, now %s)" % [shared[i], before[i], after])
+
+
+func _get_shared_resources() -> Array[Resource]:
+	var result: Array[Resource] = []
+	for card in CardRegistry.get_all():
+		result.append_array([card, card.effect])
+	for id in TowerRegistry.PATHS:
+		result.append(TowerRegistry.get_tower(id))
+	for id in EnemyRegistry.PATHS:
+		result.append(EnemyRegistry.get_enemy(id))
+	return result
+
+
+## Every script property of a resource, as text.
+func _dump(resource: Resource) -> Array:
+	var values := []
+	for p in resource.get_property_list():
+		if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			values.append("%s=%s" % [p["name"], resource.get(p["name"])])
+	return values

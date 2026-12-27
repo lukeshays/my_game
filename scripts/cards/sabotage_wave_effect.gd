@@ -3,6 +3,13 @@ extends CardEffect
 ## Weakens the next wave (sabotage cards, T35). The fields match what WaveData
 ## offers: its two multipliers and remove_enemy_type().
 ##
+## Sabotage stacks by multiplying: two -20% health cards leave 64%.
+##
+## Removing the wave's only enemy type is allowed and leaves an empty wave, which
+## is won at once. A card that would do nothing can't be played: one that only
+## removes an enemy type the wave doesn't have, or any card on an empty wave. If
+## the card also slows or weakens, it can be played without that enemy type.
+##
 ## Description placeholders: {health} and {speed}, signed percentages such as
 ## "-20%", and {enemy}, the name of the removed enemy type.
 
@@ -18,6 +25,31 @@ extends CardEffect
 
 func get_target_kind() -> TargetKind:
 	return TargetKind.NEXT_WAVE
+
+
+func get_target_problem(target: Variant, context: CardContext) -> String:
+	var wave: WaveData = target
+	if wave != context.get_upcoming_wave():
+		return "This is not the next wave"
+	if wave.get_enemy_count() == 0:
+		return "The next wave is already empty"
+	if health_multiplier != 1.0 or speed_multiplier != 1.0:
+		return ""
+	for enemy in wave.get_enemy_types():
+		if enemy.id == remove_enemy_id:
+			return ""
+	var missing := EnemyRegistry.get_enemy(remove_enemy_id)
+	if missing == null:
+		return "This card wouldn't change the next wave"
+	return "The next wave has no %s" % missing.display_name
+
+
+func apply(target: Variant, _context: CardContext) -> void:
+	var wave: WaveData = target
+	wave.health_multiplier *= health_multiplier
+	wave.speed_multiplier *= speed_multiplier
+	if remove_enemy_id != &"":
+		wave.remove_enemy_type(remove_enemy_id)
 
 
 func get_text_values() -> Dictionary[String, String]:

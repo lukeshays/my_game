@@ -12,6 +12,14 @@ func get_target_kind() -> TargetKind:
 	return TargetKind.CELL
 
 
+func get_target_problem(target: Variant, context: CardContext) -> String:
+	return TowerPlacer.get_reason_text(context.placer.check(target, tower))
+
+
+func apply(target: Variant, context: CardContext) -> void:
+	context.placer.place(target, tower)
+
+
 func get_text_values() -> Dictionary[String, String]:
 	if tower == null:
 		return {}

@@ -6,6 +6,13 @@ extends CardEffect
 ## change. With only multipliers, the order in which upgrades are played on a
 ## tower never matters. A value below 1.0 is allowed, for trade-off cards.
 ##
+## Upgrades change the tower's own stats, for the rest of the run, and stack by
+## multiplying: two +50% cards give x2.25.
+##
+## A tower is only a valid target if the card improves a stat it uses. A splash
+## card can't be played on a tower without splash, not even if the card also has
+## a downside that would apply.
+##
 ## Description placeholders: {damage}, {fire_rate}, {range}, {splash_radius},
 ## each a signed percentage such as "+50%".
 
@@ -18,6 +25,31 @@ extends CardEffect
 
 func get_target_kind() -> TargetKind:
 	return TargetKind.TOWER
+
+
+func get_target_problem(target: Variant, context: CardContext) -> String:
+	var tower: Tower = target
+	if context.placer.get_tower_at(tower.cell) != tower:
+		return "This tower is no longer there"
+	if not _improves(tower):
+		return "This card wouldn't improve this tower"
+	return ""
+
+
+func apply(target: Variant, _context: CardContext) -> void:
+	var tower: Tower = target
+	tower.damage *= damage_multiplier
+	tower.fire_rate *= fire_rate_multiplier
+	tower.attack_range *= attack_range_multiplier
+	tower.splash_radius *= splash_radius_multiplier
+
+
+func _improves(tower: Tower) -> bool:
+	return (damage_multiplier > 1.0 and tower.damage > 0.0) \
+			or (fire_rate_multiplier > 1.0 and tower.fire_rate > 0.0) \
+			or (attack_range_multiplier > 1.0 and tower.attack_range > 0.0) \
+			or (splash_radius_multiplier > 1.0 and tower.splash_radius > 0.0
+					and tower.projectile_type == TowerData.ProjectileType.SPLASH)
 
 
 func get_text_values() -> Dictionary[String, String]:

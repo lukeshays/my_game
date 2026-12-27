@@ -4,9 +4,12 @@ extends Resource
 ## What a card does when it is played. Each kind of effect is a subclass that
 ## holds only the numbers; one is embedded in each CardData.
 ##
-## Applying effects is T29's job: there is deliberately no apply() here yet, so
-## T29 can choose what it receives. Effects are shared by every copy of a card,
-## so never change one at runtime.
+## CardPlayer calls get_target_problem() and apply(). An effect may only touch
+## the game through the CardContext it is given. Effects are shared by every copy
+## of a card, so never change one at runtime.
+##
+## Every method is abstract, even where a default seems handy: a new effect that
+## forgot one would otherwise accept any target or silently do nothing.
 
 ## What the player must pick, or what is affected, when the card is played.
 ## Fixed per effect class, so it is never saved in a .tres file.
@@ -23,6 +26,19 @@ enum TargetKind {
 
 
 @abstract func get_target_kind() -> TargetKind
+
+
+## Why the card can't be played on `target`, as short player-facing text. Empty
+## means it can. CardPlayer has already checked that `target` is of the right kind
+## (see CardPlayer for the types). Refuse targets on which the card would do
+## nothing, so the player can't waste it. Must not change anything.
+@abstract func get_target_problem(target: Variant, context: CardContext) -> String
+
+
+## Does what the card says, once. Only called with a target for which
+## get_target_problem() is empty, so it can't fail. Never change shared resources
+## (this effect, TowerData, EnemyData).
+@abstract func apply(target: Variant, context: CardContext) -> void
 
 
 ## Values for the {placeholders} in CardData.description, already formatted for
