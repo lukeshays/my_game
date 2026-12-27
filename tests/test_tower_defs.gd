@@ -9,6 +9,10 @@ const Meadow: MapData = preload("res://data/maps/meadow.tres")
 ## Buildable cell in the middle of a 3-column strip of the Meadow.
 const STRIP_CELL := Vector2i(5, 4)
 
+## Widest gap, in cells, between pea pods in a generated group: they spawn up to
+## 0.55 s apart and walk 1 cell/s.
+const PEA_SPACING := 0.55
+
 var _failures := 0
 var _checks := 0
 
@@ -18,6 +22,9 @@ func _init() -> void:
 	_test_definitions()
 	if TowerRegistry.get_tower(&"jellybean_shooter") != null:
 		_test_jellybean_shooter(TowerRegistry.get_tower(&"jellybean_shooter"))
+		if TowerRegistry.get_tower(&"lollipop_catapult") != null:
+			_test_lollipop_catapult(TowerRegistry.get_tower(&"lollipop_catapult"),
+					TowerRegistry.get_tower(&"jellybean_shooter"))
 
 	if _failures == 0:
 		print("Tower definition tests: all %d checks passed" % _checks)
@@ -35,6 +42,7 @@ func _check(cond: bool, msg: String) -> void:
 
 func _test_registry() -> void:
 	_check(TowerRegistry.has_id(&"jellybean_shooter"), "registry has jellybean_shooter")
+	_check(TowerRegistry.has_id(&"lollipop_catapult"), "registry has lollipop_catapult")
 	_check(not TowerRegistry.has_id(&"no_such_tower"), "registry doesn't have an unknown id")
 	_check(TowerRegistry.get_tower(&"no_such_tower") == null, "an unknown id gives null")
 	var ids: Array = TowerRegistry.get_all().map(func(d: TowerData) -> StringName: return d.id if d else &"")
@@ -82,6 +90,46 @@ func _test_jellybean_shooter(data: TowerData) -> void:
 	var passes := _count_passes(Meadow.create_path(grid), grid.grid_to_world(STRIP_CELL),
 			data.get_range_px(grid.cell_size))
 	_check(passes == 2, "jellybean: covers two path passes from mid-strip (got %d)" % passes)
+
+
+## Area damage: better than the Jellybean Shooter against a swarm, worse against
+## one tough enemy.
+func _test_lollipop_catapult(data: TowerData, jellybean: TowerData) -> void:
+	_check(data.display_name == "Lollipop Catapult", "lollipop: display name")
+	_check(data.projectile_type == TowerData.ProjectileType.SPLASH, "lollipop: splash")
+	_check(data.splash_radius > 0.0 and data.slow_amount == 0.0, "lollipop: has a splash radius, no slow")
+
+	_check(data.id != jellybean.id, "lollipop: id differs from the jellybean")
+	var colors: Array[Color] = [jellybean.color]
+	for enemy in EnemyRegistry.get_all():
+		colors.append(enemy.color)
+	for color in colors:
+		var difference := Vector3(data.color.r - color.r, data.color.g - color.g, data.color.b - color.b)
+		_check(difference.length() > 0.4, "lollipop: colour is easy to tell from %s" % color)
+
+	_check(data.damage > jellybean.damage, "lollipop: hits harder than the jellybean")
+	_check(data.fire_rate < jellybean.fire_rate, "lollipop: fires slower than the jellybean")
+	_check(data.projectile_speed < jellybean.projectile_speed, "lollipop: shots are slower")
+	_check(data.get_dps() < jellybean.get_dps(), "lollipop: lower single-target dps than the jellybean")
+	# The time an enemy spends in range grows with the range, so a long range could
+	# make up for the lower dps against one tough enemy. It shouldn't.
+	_check(data.get_dps() * data.attack_range < jellybean.get_dps() * jellybean.attack_range,
+			"lollipop: less damage to one enemy walking past than the jellybean")
+
+	# Generated pea pods walk up to PEA_SPACING apart and the shot lands on the
+	# leader, so only those behind it are caught.
+	var pea := EnemyRegistry.get_enemy(&"pea_pod")
+	var caught := 1 + floori(data.splash_radius / PEA_SPACING)
+	_check(caught >= 3, "lollipop: hits at least 3 pea pods in a row (got %d)" % caught)
+	_check(data.damage >= pea.max_health, "lollipop: one hit kills a pea pod")
+	_check(data.get_dps() * caught > jellybean.get_dps(), "lollipop: more total dps on pea pods than the jellybean")
+
+	var fastest := 0.0
+	for enemy in EnemyRegistry.get_all():
+		fastest = maxf(fastest, enemy.speed)
+	_check(data.projectile_speed > fastest, "lollipop: shots outrun every enemy")
+	_check(data.attack_range / (data.projectile_speed - fastest) < data.get_fire_interval(),
+			"lollipop: a shot lands before the next one is fired")
 
 
 ## How many separate stretches of the path are within `range_px` of `from`.

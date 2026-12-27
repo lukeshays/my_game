@@ -4,7 +4,7 @@ extends Node2D
 ##
 ##   Tap / click a free cell   place a tower of the chosen type
 ##   Tap / click a tower       show or hide its range
-##   T, or the first button    switch between the Jellybean Shooter and a splash tower
+##   T, or the first button    switch between Jellybean Shooter and Lollipop Catapult
 ##   Space, or the second      start the next wave, or stop the running one
 ##   F, or the third           toggle 2x speed
 ##
@@ -31,7 +31,7 @@ const SPLASH_CELL := Vector2i(5, 6)
 @onready var _status: Label = $Hud/Bar/Status
 
 var _single := TowerRegistry.get_tower(&"jellybean_shooter")
-var _splash := _make_splash()
+var _splash := TowerRegistry.get_tower(&"lollipop_catapult")
 var _chosen := _single
 var _lives := Lives.new()
 var _wave_number := 0
@@ -117,17 +117,3 @@ func _update_hud() -> void:
 	_tower_button.text = "Placing: %s (T)" % _chosen.display_name
 	_wave_button.text = "%s wave (Space)" % ("Stop" if _spawner.is_running() else "Start")
 	_speed_button.text = "Speed %dx (F)" % roundi(Engine.time_scale)
-
-
-## Demo numbers only. The real splash tower is T20.
-static func _make_splash() -> TowerData:
-	var data := TowerData.new()
-	data.id = &"demo_splash"
-	data.display_name = "Splash"
-	data.projectile_type = TowerData.ProjectileType.SPLASH
-	data.damage = 6.0
-	data.fire_rate = 0.6
-	data.projectile_speed = 5.0
-	data.splash_radius = 1.0
-	data.color = Color(0.45, 0.35, 0.9)
-	return data

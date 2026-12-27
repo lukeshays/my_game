@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="TowerData" format=3]
+
+[ext_resource type="Script" uid="uid://dkg0d5p4vdlq6" path="res://scripts/towers/tower_data.gd" id="1_tower"]
+
+[resource]
+script = ExtResource("1_tower")
+id = &"lollipop_catapult"
+display_name = "Lollipop Catapult"
+attack_range = 3.0
+damage = 12.0
+fire_rate = 0.35
+projectile_type = 1
+projectile_speed = 6.0
+splash_radius = 1.15
+slow_amount = 0.0
+color = Color(0.557, 0.267, 0.878, 1)
+size = 0.8

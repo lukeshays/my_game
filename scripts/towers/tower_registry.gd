@@ -10,6 +10,7 @@ extends RefCounted
 ## Tower id -> resource path. Each key must equal the id inside that .tres.
 const PATHS: Dictionary[StringName, String] = {
 	&"jellybean_shooter": "res://data/towers/jellybean_shooter.tres",
+	&"lollipop_catapult": "res://data/towers/lollipop_catapult.tres",
 }
 
 
