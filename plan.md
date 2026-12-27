@@ -54,7 +54,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 
 ## Phase 5: Run flow
 - [x] **T26** Run controller that cycles Build → Wave → Reward → Build; win after wave 10, lose at 0 lives. (T12, T23)
-- [ ] **T27** "Start Wave" button that ends the build phase. (T26)
+- [x] **T27** "Start Wave" button that ends the build phase. (T26)
 
 ## Phase 6: Cards
 - [x] **T28** Card data definition: name, Sugar cost, type, rarity, effect. (T1)
@@ -62,7 +62,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T30** Deck logic: draw, discard and exhaust piles, shuffling, drawing 5 each build phase. (T28)
 - [x] **T31** Sugar: refills each round and is spent to play cards. (T26)
 - [x] **T32** Hand UI: cards along the screen edge; tap a card, then tap a target. (T8, T30)
-- [ ] **T33** Tower, upgrade and sabotage cards end to end (T29 already made all three effects work): save tower upgrades in placements, put a floor on stacked speed sabotage, and a card demo that plays them. (T29, T32)
+- [x] **T33** Tower, upgrade and sabotage cards end to end (T29 already made all three effects work): save tower upgrades in placements, put a floor on stacked speed sabotage, and a card demo that plays them. (T29, T32)
 - **T34** *(merged into T33)*
 - **T35** *(merged into T33)*
 - [ ] **T36** Write about 15 card definitions. (T33)
