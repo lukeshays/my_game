@@ -62,10 +62,10 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T30** Deck logic: draw, discard and exhaust piles, shuffling, drawing 5 each build phase. (T28)
 - [ ] **T31** Sugar: refills each round and is spent to play cards. (T26)
 - [ ] **T32** Hand UI: cards along the screen edge; tap a card, then tap a target. (T8, T30)
-- [ ] **T33** Tower cards: playing one places its tower. (T16, T29)
-- [ ] **T34** Upgrade cards: boost one tower's stats. (T29)
-- [ ] **T35** Sabotage cards: weaken the next wave, for example lower its health or speed. (T24, T29)
-- [ ] **T36** Write about 15 card definitions. (T33–T35)
+- [ ] **T33** Tower, upgrade and sabotage cards end to end (T29 already made all three effects work): save tower upgrades in placements, put a floor on stacked speed sabotage, and a card demo that plays them. (T29, T32)
+- **T34** *(merged into T33)*
+- **T35** *(merged into T33)*
+- [ ] **T36** Write about 15 card definitions. (T33)
 
 ## Phase 7: Rewards & character
 - [ ] **T37** Reward screen: offer 3 random cards and add the one picked to the deck. (T26, T36)
