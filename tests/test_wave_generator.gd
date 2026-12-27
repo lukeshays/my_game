@@ -62,6 +62,7 @@ func _test_budget_curve() -> void:
 
 func _test_many_waves() -> void:
 	var gen := WaveGenerator.new()
+	_check(not EnemyRegistry.has_id(&"onion_sprout"), "the sprout is not offered to the generator")
 	var potato_waves := 0
 	for s in SEEDS:
 		for n in range(1, WAVES + 1):
@@ -75,6 +76,7 @@ func _test_many_waves() -> void:
 			_check(w.get_spawn_duration() < 90.0, "%s spawns within 90 s (got %s)" % [at, w.get_spawn_duration()])
 			for g in w.groups:
 				var rule := gen.config.get_rule(g.enemy)
+				_check(g.enemy.id != &"onion_sprout", at + ": sprouts are never bought")
 				_check(n >= rule.first_wave, "%s: %s is unlocked" % [at, g.enemy.id])
 				if g.enemy.id != &"pea_pod":
 					_check(g.count >= rule.min_group and g.count <= rule.max_group, "%s: %s group size %d" % [at, g.enemy.id, g.count])
@@ -130,28 +132,28 @@ func _test_result_is_independent() -> void:
 
 func _test_new_enemy_type() -> void:
 	var enemies := EnemyRegistry.get_all()
-	enemies.append(_fake_enemy(&"onion", 4))
+	enemies.append(_fake_enemy(&"test_veg", 4))
 	var gen := WaveGenerator.new(null, enemies)
 	var unlock := gen.config.default_first_wave
 	var later := 0
 	for s in 50:
 		for n in range(1, WAVES + 1):
 			var w := gen.generate(n, s)
-			var onions := _count_of(w, &"onion")
+			var new_ones := _count_of(w, &"test_veg")
 			_check(w.validate().is_empty(), "wave with a new enemy is valid")
 			_check(w.get_budget_cost() == gen.config.get_budget(n), "wave with a new enemy spends its budget")
 			if n < unlock:
-				_check(onions == 0, "new enemy waits for its default wave")
+				_check(new_ones == 0, "new enemy waits for its default wave")
 			elif n == unlock:
-				_check(onions > 0, "new enemy is introduced")
-			elif onions > 0:
+				_check(new_ones > 0, "new enemy is introduced")
+			elif new_ones > 0:
 				later += 1
 	_check(later > 0, "new enemy keeps appearing")
 
 	var config := WaveGeneratorConfig.new()
-	config.enemy_rules[&"onion"] = WaveGeneratorConfig.EnemyRule.new(2, 1.0, 1, 2, 1.0)
+	config.enemy_rules[&"test_veg"] = WaveGeneratorConfig.EnemyRule.new(2, 1.0, 1, 2, 1.0)
 	gen = WaveGenerator.new(config, enemies)
-	_check(_count_of(gen.generate(2, 0), &"onion") > 0, "a rule changes the unlock wave")
+	_check(_count_of(gen.generate(2, 0), &"test_veg") > 0, "a rule changes the unlock wave")
 
 
 ## Without a cost-1 enemy, some budget can be left, but less than one enemy's worth.

@@ -15,11 +15,19 @@ extends Node
 ##   spawner.lives = lives                       # optional
 ##   spawner.wave_finished.connect(_on_wave_finished)
 ##   spawner.start_wave(wave)
+##
+## Enemies that split: the children belong to the wave like any other enemy. They
+## are tracked from the moment their parent dies, so the wave can't finish between
+## the two, and they cost lives if they escape. They also count in the stats, each
+## as one spawned and one killed or escaped, so that spawned = killed + escaped
+## still holds at the end of every wave. A killed onion with both sprouts killed
+## is 3 spawned, 3 killed; WaveData.get_enemy_count() counts it as 1.
 
 ## Emitted by start_wave(), before anything spawns. `wave` is the spawner's own
 ## copy of the wave.
 signal wave_started(wave: WaveData)
-## Emitted for each enemy once it is set up, tracked and in the tree.
+## Emitted for each enemy once it is set up, tracked and in the tree. Includes the
+## children of an enemy that split.
 signal enemy_spawned(enemy: Enemy)
 ## Emitted once per wave, when everything has spawned and no enemy is left.
 ## `stats` is what get_stats() returns. Always comes from advance(), never from
@@ -162,14 +170,7 @@ func _spawn_next() -> void:
 	enemy.max_health *= _wave.health_multiplier
 	enemy.health = enemy.max_health
 	enemy.speed *= _wave.speed_multiplier
-	# Connected before anything else, so the counts are already right if losing
-	# the last life makes a listener call stop_wave().
-	enemy.died.connect(_on_enemy_died)
-	enemy.reached_exit.connect(_on_enemy_reached_exit)
-	if lives != null:
-		lives.track_enemy(enemy)
-	_alive.append(enemy)
-	_spawned += 1
+	_track(enemy)
 
 	# Schedule the next spawn before telling anyone about this one.
 	_group_spawned += 1
@@ -185,9 +186,29 @@ func _spawn_next() -> void:
 	enemy_spawned.emit(enemy)
 
 
+func _track(enemy: Enemy) -> void:
+	# Connected before anything else, so the counts are already right if losing
+	# the last life makes a listener call stop_wave().
+	enemy.died.connect(_on_enemy_died)
+	enemy.reached_exit.connect(_on_enemy_reached_exit)
+	if lives != null:
+		lives.track_enemy(enemy)
+	_alive.append(enemy)
+	_spawned += 1
+
+
 func _on_enemy_died(enemy: Enemy) -> void:
 	_alive.erase(enemy)
 	_killed += 1
+	var children := enemy.create_split_children()
+	# All tracked and on the map before anyone hears of the first, so a listener
+	# that calls stop_wave() removes every one.
+	for child in children:
+		_track(child)
+		map.add_child(child, true)
+	for i in children.size():
+		if is_instance_valid(children[i]) and _alive.has(children[i]):
+			enemy_spawned.emit(children[i])
 
 
 func _on_enemy_reached_exit(enemy: Enemy) -> void:

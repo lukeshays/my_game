@@ -33,6 +33,15 @@ extends Resource
 ## budget. Roughly, how much of a threat one of these is.
 @export_range(1, 1000, 1, "or_greater") var budget_cost: int = 1
 
+@export_group("Split")
+## The enemy this one breaks into when it is killed (not when it escapes). Unset
+## for enemies that just die. The children may split again, but the chain must
+## end: an enemy can't split into itself, directly or through others.
+@export var split_into: EnemyData
+
+## How many of them appear. Ignored if split_into is unset.
+@export_range(1, 20, 1, "or_greater") var split_count: int = 2
+
 @export_group("Placeholder look")
 ## Colour of the placeholder shape until real art exists.
 @export var color: Color = Color(0.3, 0.7, 0.2)
@@ -52,8 +61,41 @@ func get_size_px(cell_size: float = 120.0) -> float:
 	return size * cell_size
 
 
-## Problems with this definition, as human-readable strings. Empty means valid.
+## This enemy, then what it splits into, then what that splits into, and so on.
+## Stops at the first repeat, so it is safe on a definition that loops.
+func get_split_chain() -> Array[EnemyData]:
+	var chain: Array[EnemyData] = []
+	var next: EnemyData = self
+	while next != null and not chain.has(next):
+		chain.append(next)
+		next = next.split_into
+	return chain
+
+
+## Damage needed to be rid of one of these completely, children included.
+func get_total_health() -> float:
+	var total := 0.0
+	var count := 1
+	for enemy in get_split_chain():
+		total += enemy.max_health * count
+		count *= enemy.split_count
+	return total
+
+
+## Problems with this definition and everything it splits into, as human-readable
+## strings. Empty means valid.
 func validate() -> PackedStringArray:
+	var chain := get_split_chain()
+	var problems := _validate_own()
+	for i in range(1, chain.size()):
+		for p in chain[i]._validate_own():
+			problems.append("split_into %s: %s" % [chain[i].id, p])
+	if chain[-1].split_into != null:
+		problems.append("splitting never ends (%s splits into %s again)" % [chain[-1].id, chain[-1].split_into.id])
+	return problems
+
+
+func _validate_own() -> PackedStringArray:
 	var problems := PackedStringArray()
 	if id == &"":
 		problems.append("id is empty")
@@ -69,4 +111,6 @@ func validate() -> PackedStringArray:
 		problems.append("budget_cost must be >= 1 (got %d)" % budget_cost)
 	if size <= 0.0:
 		problems.append("size must be > 0 (got %s)" % size)
+	if split_into != null and split_count < 1:
+		problems.append("split_count must be >= 1 (got %d)" % split_count)
 	return problems

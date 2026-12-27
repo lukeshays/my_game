@@ -23,7 +23,8 @@ extends Resource
 @export_range(0.05, 10.0, 0.05, "or_greater") var speed_multiplier: float = 1.0
 
 
-## Number of enemies in the whole wave.
+## Number of enemies the wave sends. Doesn't include those that appear when one
+## splits, so the spawner's stats can end up higher.
 func get_enemy_count() -> int:
 	var total := 0
 	for g in groups:
@@ -60,7 +61,7 @@ func get_spawn_duration() -> float:
 ## Estimated seconds from the start of the wave until every enemy would have
 ## walked off a path of `path_length` grid cells (EnemyPath.length / cell_size).
 ## This is the longest the wave can take unless enemies are slowed; killing them
-## makes it shorter.
+## makes it shorter (children of a split enemy count as walking at its speed).
 func get_estimated_duration(path_length: float) -> float:
 	var last_spawn := 0.0
 	var longest := 0.0

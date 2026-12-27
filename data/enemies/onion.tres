@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" uid="uid://doxvvfgkyl5o8" path="res://scripts/enemies/enemy_data.gd" id="1_enemy"]
+[ext_resource type="Resource" path="res://data/enemies/onion_sprout.tres" id="2_sprout"]
+
+[resource]
+script = ExtResource("1_enemy")
+id = &"onion"
+display_name = "Onion"
+max_health = 30.0
+speed = 0.8
+lives_cost = 2
+budget_cost = 4
+split_into = ExtResource("2_sprout")
+split_count = 2
+color = Color(0.62, 0.13, 0.36, 1)
+size = 0.55

@@ -17,6 +17,7 @@ func _init() -> void:
 	_test_defaults()
 	_test_conversions()
 	_test_validate()
+	_test_split()
 	_test_save_and_load()
 
 	if _failures == 0:
@@ -76,6 +77,28 @@ func _test_validate() -> void:
 	var free_escape := _make()
 	free_escape.lives_cost = 0
 	_check(free_escape.validate().is_empty(), "lives_cost 0 is allowed")
+
+
+func _test_split() -> void:
+	var e: EnemyData = _make()
+	var child: EnemyData = _make()
+	var grandchild: EnemyData = _make()
+	_check(e.get_split_chain() == ([e] as Array[EnemyData]) and e.get_total_health() == 25.0, "no split by default")
+	e.split_into = child
+	e.split_count = 3
+	child.split_into = grandchild
+	child.split_count = 2
+	_check(e.validate().is_empty(), "a chain of splits is valid (got %s)" % [e.validate()])
+	_check(e.get_total_health() == 25.0 * (1 + 3 + 6), "total health covers the whole chain (got %s)" % e.get_total_health())
+	grandchild.speed = 0.0
+	_check(e.validate().size() == 1, "a bad child is reported (got %s)" % [e.validate()])
+	grandchild.speed = 1.0
+	e.split_count = 0
+	_check(e.validate().size() == 1, "split_count 0 is reported")
+	e.split_count = 3
+	grandchild.split_into = e
+	_check(e.validate().size() == 1, "an endless split is reported (got %s)" % [e.validate()])
+	grandchild.split_into = null # Resources that refer to each other are never freed.
 
 
 func _test_save_and_load() -> void:

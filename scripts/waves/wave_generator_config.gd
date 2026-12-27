@@ -63,6 +63,7 @@ var enemy_rules: Dictionary[StringName, EnemyRule] = {
 	&"pea_pod": EnemyRule.new(1, 3.0, 4, 12, 0.5),
 	&"carrot": EnemyRule.new(3, 2.0, 2, 6, 0.8),
 	&"potato": EnemyRule.new(5, 1.5, 1, 4, 2.0),
+	&"onion": EnemyRule.new(7, 1.5, 1, 4, 1.5),
 }
 
 

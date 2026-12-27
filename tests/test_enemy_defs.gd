@@ -10,6 +10,8 @@ const PATHS := {
 	&"pea_pod": "res://data/enemies/pea_pod.tres",
 	&"carrot": "res://data/enemies/carrot.tres",
 	&"potato": "res://data/enemies/potato.tres",
+	&"onion": "res://data/enemies/onion.tres",
+	&"onion_sprout": "res://data/enemies/onion_sprout.tres",
 }
 
 var _failures := 0
@@ -32,6 +34,7 @@ func _init() -> void:
 	if defs.size() == PATHS.size():
 		_test_unique_ids(defs.values())
 		_test_relationships(defs[&"pea_pod"], defs[&"carrot"], defs[&"potato"])
+		_test_onion(defs)
 
 	if _failures == 0:
 		print("Enemy definition tests: all %d checks passed" % _checks)
@@ -52,6 +55,27 @@ func _test_unique_ids(defs: Array) -> void:
 	for d in defs:
 		_check(not seen.has(d.id), "id %s is unique" % d.id)
 		seen[d.id] = true
+
+
+func _test_onion(defs: Dictionary) -> void:
+	var onion: EnemyData = defs[&"onion"]
+	var sprout: EnemyData = defs[&"onion_sprout"]
+	var carrot: EnemyData = defs[&"carrot"]
+	var potato: EnemyData = defs[&"potato"]
+	_check(onion.split_into == sprout and onion.split_count == 2, "onion splits into 2 sprouts")
+	_check(sprout.split_into == null, "sprout doesn't split")
+	for id: StringName in [&"pea_pod", &"carrot", &"potato"]:
+		_check(defs[id].split_into == null, "%s doesn't split" % id)
+	_check(EnemyRegistry.get_enemy(&"onion") == onion, "onion is in the registry")
+	_check(not EnemyRegistry.has_id(&"onion_sprout"), "sprout is not in the registry")
+	_check(onion.budget_cost > carrot.budget_cost and onion.budget_cost < potato.budget_cost,
+			"onion's price is between carrot and potato")
+	_check(onion.get_total_health() > carrot.max_health and onion.get_total_health() < potato.max_health,
+			"onion's health, sprouts included, is between carrot and potato")
+	_check(onion.lives_cost == onion.split_count * sprout.lives_cost,
+			"killing an onion at the exit never costs more lives than letting it through")
+	_check(sprout.size < onion.size and sprout.max_health < onion.max_health and sprout.speed > onion.speed,
+			"sprouts are smaller, weaker and faster than the onion")
 
 
 func _test_relationships(pea: Resource, carrot: Resource, potato: Resource) -> void:

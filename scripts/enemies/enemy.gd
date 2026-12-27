@@ -25,6 +25,12 @@ extends Node2D
 ## Each enemy emits at most one of the two signals, at most once. Code that keeps
 ## references to enemies (tower targets) should drop them on either signal, or
 ## check is_alive().
+##
+## Splitting: an enemy whose data has split_into (the onion) breaks into smaller
+## ones when killed. The enemy doesn't add them itself, because whoever spawned it
+## also has to track them: a died listener calls create_split_children() and adds
+## the result. WaveSpawner does; code that spawns enemies by hand must too, or
+## they simply don't split.
 
 ## Emitted once when health reaches 0. The enemy frees itself afterwards.
 signal died(enemy: Enemy)
@@ -34,12 +40,18 @@ signal reached_exit(enemy: Enemy)
 ## Emitted when health changes (for the health bar, T11).
 signal health_changed(health: float, max_health: float)
 
+## Loaded when needed: preloading it here would be circular, as it uses this script.
+const SCENE_PATH := "res://scenes/enemies/enemy.tscn"
+
 ## Scene tree group every enemy is in, so towers can find them.
 const GROUP := &"enemies"
 
 ## Outline drawn around every placeholder shape so it stands out from the path.
 const OUTLINE_COLOR := Color(0.12, 0.08, 0.06)
 const OUTLINE_WIDTH := 3.0
+
+## Gap between split children along the path, as a fraction of a child's size.
+const SPLIT_SPACING := 0.8
 
 ## Strongest slow possible, so a slowed enemy always keeps moving.
 const MAX_SLOW := 0.95
@@ -61,7 +73,9 @@ var health: float = 1.0
 ## multiplier. get_current_speed() includes slows.
 var speed: float = 0.0
 
-## Pixels walked along the path from its entry point (0..path.length).
+## Pixels walked along the path from its entry point, up to path.length. Can start
+## slightly below 0 (waiting at the entry) for the children of an enemy that split
+## right there.
 var distance: float = 0.0
 
 var _alive := false
@@ -149,6 +163,32 @@ func take_damage(amount: float) -> void:
 		_alive = false
 		died.emit(self)
 		queue_free()
+
+
+## The enemies this one breaks into, set up but not in the tree yet. Meant for a
+## died listener, which must track them and add them next to this enemy (or free
+## them). Empty unless this enemy was killed and its data has split_into. Each
+## call makes new ones, so call it once.
+##
+## The first child stands exactly where this enemy died and the others in a row
+## behind it, so killing an enemy never moves anything closer to the exit. They
+## keep the wave's health and speed multipliers, but start at full health and
+## without slows.
+func create_split_children() -> Array[Enemy]:
+	var children: Array[Enemy] = []
+	if data == null or data.split_into == null or health > 0.0:
+		return children
+	var scene: PackedScene = load(SCENE_PATH)
+	for i in data.split_count:
+		var child: Enemy = scene.instantiate()
+		child.setup(data.split_into, path, cell_size)
+		child.max_health *= max_health / data.max_health
+		child.health = child.max_health
+		child.speed *= speed / data.speed
+		child.distance = distance - i * SPLIT_SPACING * child.data.get_size_px(cell_size)
+		child.position = path.position_at(child.distance)
+		children.append(child)
+	return children
 
 
 ## Walks forward for `delta` seconds. Called every frame from _process(); tests

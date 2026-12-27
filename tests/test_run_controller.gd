@@ -445,7 +445,9 @@ func _test_real_spawner_win() -> void:
 	var c := _make_controller(map.get_node("WaveSpawner"))
 	c.start_run(SEED)
 	for n in range(1, 11):
-		var count := c.upcoming_wave.get_enemy_count()
+		var count := 0
+		for g in c.upcoming_wave.groups: # Children of an enemy that splits count too.
+			count += g.count * (1 + (g.enemy.split_count if g.enemy.split_into != null else 0))
 		c.end_build_phase()
 		_play_wave(c, true)
 		_check(c.spawner.get_stats() == {"spawned": count, "killed": count, "escaped": 0}, "wave %d all killed" % n)

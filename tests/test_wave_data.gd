@@ -66,10 +66,15 @@ func _test_registry() -> void:
 	_check(Registry.has_id(&"carrot"), "has carrot")
 	_check(not Registry.has_id(&"broccoli"), "does not have broccoli")
 	_check(Registry.get_enemy(&"broccoli") == null, "unknown id gives null")
-	# Only the test scans the folder: it catches a .tres missing from PATHS.
+	# Only the test scans the folder: it catches a .tres missing from PATHS. Enemies
+	# that only appear when a registered one splits are left out on purpose.
+	var known: Array = Registry.PATHS.values()
+	for enemy in Registry.get_all():
+		for child in enemy.get_split_chain():
+			known.append(child.resource_path)
 	for file in DirAccess.get_files_at("res://data/enemies"):
 		if file.ends_with(".tres"):
-			_check(Registry.PATHS.values().has("res://data/enemies/" + file), file + " is in the registry")
+			_check(known.has("res://data/enemies/" + file), file + " is in the registry, or split from one that is")
 
 
 func _test_validate() -> void:

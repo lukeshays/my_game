@@ -12,6 +12,8 @@ const ENEMY_PATHS := [
 	"res://data/enemies/pea_pod.tres",
 	"res://data/enemies/carrot.tres",
 	"res://data/enemies/potato.tres",
+	"res://data/enemies/onion.tres",
+	"res://data/enemies/onion_sprout.tres",
 ]
 
 var _failures := 0

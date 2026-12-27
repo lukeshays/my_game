@@ -2,6 +2,7 @@ extends SceneTree
 ## Prints waves 1-10 of a run, to read and tune WaveGeneratorConfig. From the
 ## project root, with an optional seed (random if left out):
 ##   godot --headless --script res://scripts/debug/print_waves.gd -- 1234
+## HP includes what enemies split into; the enemy count doesn't.
 ## Not part of the game.
 
 const WAVES := 10
@@ -21,7 +22,7 @@ func _init() -> void:
 		var lives := 0
 		var parts := PackedStringArray()
 		for g in wave.groups:
-			health += g.enemy.max_health * g.count
+			health += g.enemy.get_total_health() * g.count
 			lives += g.enemy.lives_cost * g.count
 			parts.append("%d %s (%.2fs)" % [g.count, g.enemy.display_name, g.spawn_interval])
 		print("Wave %2d  budget %d/%d, %d enemies, %d HP, %d lives, %.0f / %.0f s" % [
