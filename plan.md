@@ -41,7 +41,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T16** Tower placement: put a tower on a valid cell and reject path or occupied cells. (T4, T15)
 - [x] **T17** Tower targeting: pick the enemy in range that is furthest along the path. (T10, T16)
 - [x] **T18** Projectile: travels to its target and deals damage. (T17)
-- [ ] **T19** Jellybean Shooter (basic single-target tower). (T18)
+- [x] **T19** Jellybean Shooter (basic single-target tower). (T18)
 - [ ] **T20** Lollipop Catapult (area damage). (T18)
 - [ ] **T21** Slow effect on enemies, then the Cotton Candy Cloud tower that applies it. (T17)
 
@@ -52,7 +52,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [ ] **T25** Next-wave preview data: which enemy types are coming. (T24)
 
 ## Phase 5: Run flow
-- [ ] **T26** Run controller that cycles Build → Wave → Reward → Build; win after wave 10, lose at 0 lives. (T12, T23)
+- [x] **T26** Run controller that cycles Build → Wave → Reward → Build; win after wave 10, lose at 0 lives. (T12, T23)
 - [ ] **T27** "Start Wave" button that ends the build phase. (T26)
 
 ## Phase 6: Cards
