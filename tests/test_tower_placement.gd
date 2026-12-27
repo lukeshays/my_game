@@ -3,7 +3,8 @@ extends SceneTree
 ## the project root:
 ##   godot --headless --script res://tests/test_tower_placement.gd
 ## Exits with code 0 if all checks pass, 1 otherwise.
-## The "invalid tower data" warnings it prints are expected.
+## The "invalid tower data" warnings and "restore_placements" errors it prints are
+## expected.
 
 const DemoScene := preload("res://scenes/debug/placement_demo.tscn")
 const R := TowerPlacer.Reason
@@ -25,7 +26,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for test: Callable in [_test_place, _test_rejections, _test_invalid_data, _test_own_stats,
-			_test_listing, _test_clear]:
+			_test_listing, _test_restore, _test_restore_old_entries, _test_restore_bad, _test_clear]:
 		_set_up()
 		test.call()
 		_map.free()
@@ -145,15 +146,73 @@ func _test_listing() -> void:
 	_check(_placer.get_towers() == [a, b], "towers listed in placement order")
 	_placer.get_towers().clear()
 	_check(_placer.get_towers().size() == 2, "the returned list is a copy")
-	var expected: Array[Dictionary] = [{"x": 3, "y": 3, "id": "b_tower"}, {"x": 2, "y": 2, "id": "a_tower"}]
-	_check(_placer.get_placements() == expected, "placements list cell and id")
+	var expected: Array[Dictionary] = [{"x": 3, "y": 3, "id": "b_tower", "upgrades": []},
+			{"x": 2, "y": 2, "id": "a_tower", "upgrades": []}]
+	_check(_placer.get_placements() == expected, "placements list cell, id and upgrades")
 
-	# Save and restore through JSON.
-	var saved: Array = JSON.parse_string(JSON.stringify(_placer.get_placements()))
+
+const STATS: Array[String] = ["attack_range", "damage", "fire_rate", "projectile_type",
+		"projectile_speed", "splash_radius", "slow_amount"]
+
+
+## Every tower's cell, type, upgrades and stats.
+func _snapshot() -> Array:
+	return _placer.get_towers().map(func(t: Tower) -> Array:
+			return [t.cell, t.data.id, t.upgrades.duplicate(), STATS.map(func(s: String) -> Variant: return t.get(s))])
+
+
+func _test_restore() -> void:
+	var run := RunController.new()
+	run.start_run(1)
+	var player := CardPlayer.new(CardContext.new(run, _placer, Sugar.new(100)))
+	var coating := CardRegistry.get_card(&"sour_coating")
+	var jelly := _placer.place(Vector2i(3, 3), TowerRegistry.get_tower(&"jellybean_shooter"))
+	_placer.place(FREE, TowerRegistry.get_tower(&"cotton_candy_cloud"))
+	var lolly := _placer.place(Vector2i(4, 0), TowerRegistry.get_tower(&"lollipop_catapult"))
+	for tower: Tower in [jelly, lolly, jelly, jelly]:
+		_check(player.play(coating, tower), "upgrade played")
+	run.free()
+	var before := _snapshot()
+	var placements := _placer.get_placements()
+	_check(placements[0]["upgrades"] == ["sour_coating", "sour_coating", "sour_coating"], "upgrades are saved")
+	var saved: Array = JSON.parse_string(JSON.stringify(placements))
 	_placer.clear()
-	for entry: Dictionary in saved:
-		_placer.place(Vector2i(int(entry.x), int(entry.y)), _data(StringName(entry.id)))
-	_check(_placer.get_placements() == expected, "placements survive a JSON round trip")
+	_placed.clear()
+	var seen_damage := []
+	_placer.tower_placed.connect(func(t: Tower, _c: Vector2i) -> void: seen_damage.append(t.damage))
+	_check(_placer.restore_placements(saved), "placements restored")
+	_check(_snapshot() == before, "same towers, order, upgrades and exactly the same stats")
+	_check(_placer.get_placements() == placements, "saving again gives the same placements")
+	_check(_placed.size() == 3 and seen_damage == _placer.get_towers().map(func(t: Tower) -> float: return t.damage),
+			"tower_placed fires once per tower, with the upgraded stats")
+	var shared := TowerRegistry.get_tower(&"jellybean_shooter")
+	_check(_placer.get_tower_at(Vector2i(3, 3)).damage > shared.damage * 3.0, "the shared data isn't upgraded")
+	_check(_placer.restore_placements(saved) and _snapshot() == before and _placer.get_child_count() == 3,
+			"restoring replaces the towers that are there")
+	_check(_placer.restore_placements([]) and _placer.get_towers().is_empty(), "an empty list restores no towers")
+
+
+func _test_restore_old_entries() -> void:
+	_check(_placer.restore_placements([{"x": 2, "y": 2, "id": "jellybean_shooter"}]), "entry without upgrades loads")
+	var tower := _placer.get_tower_at(FREE)
+	_check(tower.upgrades.is_empty() and tower.damage == tower.data.damage, "as a plain tower")
+
+
+func _test_restore_bad() -> void:
+	_placer.restore_placements([{"x": 2, "y": 2, "id": "jellybean_shooter", "upgrades": ["sour_coating"]}])
+	var before := _snapshot()
+	var good := {"x": 3, "y": 3, "id": "jellybean_shooter", "upgrades": []}
+	var bad: Array = ["text", {}, good] # The second `good` is on the same cell.
+	for change: Array in [["x", null], ["y", "3"], ["y", 99], ["id", "cake"], ["id", 1], ["upgrades", "sour_coating"],
+			["upgrades", ["no_such_card"]], ["upgrades", [1]], ["upgrades", ["wilt"]]]:
+		var entry := good.duplicate()
+		entry[change[0]] = change[1]
+		bad.append(entry)
+	for cell: Vector2i in [PATH, BLOCKED]:
+		bad.append({"x": cell.x, "y": cell.y, "id": "jellybean_shooter"})
+	for entry: Variant in bad:
+		_check(not _placer.restore_placements([good, entry]) and _snapshot() == before,
+				"rejected, nothing changed: %s" % [entry])
 
 
 func _test_clear() -> void:

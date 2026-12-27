@@ -64,7 +64,9 @@ func _run() -> void:
 			_test_sugar, _test_sugar_free_card, _test_place, _test_place_full_map, _test_upgrade,
 			_test_upgrade_stacks, _test_upgrade_irrelevant_stat, _test_upgrade_gone_tower,
 			_test_sabotage, _test_sabotage_remove, _test_sabotage_empties_wave,
-			_test_sabotage_other_wave, _test_play_from_listener, _test_shared_resources]:
+			_test_sabotage_other_wave, _test_speed_floor, _test_speed_floor_mixed_cards,
+			_test_speed_floor_with_tower_slow, _test_sabotage_is_saved, _test_upgrades_recorded,
+			_test_play_from_listener, _test_shared_resources]:
 		_set_up()
 		test.call()
 		_run_ctl.free()
@@ -355,8 +357,8 @@ func _test_sabotage() -> void:
 			"multipliers applied once")
 	_check(wave.get_enemy_count() == 6, "no enemies removed")
 	_player.play(card, wave)
-	_check(is_equal_approx(wave.health_multiplier, 0.64) and is_equal_approx(wave.speed_multiplier, 0.25),
-			"sabotage multiplies")
+	_check(is_equal_approx(wave.health_multiplier, 0.64) and wave.speed_multiplier == 0.5,
+			"health multiplies, speed stays at the floor")
 	_check(is_same(_run_ctl.upcoming_wave, wave), "the run keeps the same wave object")
 	_run_ctl.end_build_phase()
 	_check(is_same(_spawner.waves[0], wave), "the spawner gets the sabotaged wave")
@@ -392,6 +394,91 @@ func _test_sabotage_other_wave() -> void:
 	var other := _wave()
 	_check_refused(_sabotage_card(0.8), other, R.INVALID_TARGET, "a wave that isn't the upcoming one")
 	_check(other.health_multiplier == 1.0 and _run_ctl.upcoming_wave.health_multiplier == 1.0, "no wave changed")
+
+
+func _test_speed_floor() -> void:
+	var wave := _run_ctl.upcoming_wave
+	var slow := _sabotage_card(1.0, 0.7)
+	_check(_player.play(slow, wave) and is_equal_approx(wave.speed_multiplier, 0.7), "first slow in full")
+	_check(_player.play(slow, wave) and wave.speed_multiplier == WaveData.MIN_SABOTAGED_SPEED,
+			"second slow only down to the floor")
+	var sugar_before := _sugar.current
+	_check_refused(slow, wave, R.INVALID_TARGET, "slow at the floor")
+	_check_card_reason(slow, R.NO_TARGET, "slow at the floor")
+	_check(_player.check_card(slow).text == "The next wave can't get any slower", "says why")
+	_check(_sugar.current == sugar_before and wave.speed_multiplier == WaveData.MIN_SABOTAGED_SPEED,
+			"nothing paid or changed")
+
+
+func _test_speed_floor_mixed_cards() -> void:
+	var wave := _run_ctl.upcoming_wave
+	wave.speed_multiplier = WaveData.MIN_SABOTAGED_SPEED
+	_check(_player.play(_sabotage_card(0.8, 0.5), wave), "playable for its health part")
+	_check(is_equal_approx(wave.health_multiplier, 0.8) and wave.speed_multiplier == WaveData.MIN_SABOTAGED_SPEED,
+			"only health changed")
+	_check_refused(_sabotage_card(1.0, 0.5, &"pea_pod"), wave, R.INVALID_TARGET, "nothing to slow or remove")
+	_check(_player.play(_sabotage_card(1.0, 0.5, &"carrot"), wave) and wave.get_enemy_count() == 2,
+			"playable for its removal part")
+
+
+## The slowest wave under the strongest tower slow, for every enemy type.
+func _test_speed_floor_with_tower_slow() -> void:
+	var wave := _run_ctl.upcoming_wave
+	for i in 20:
+		_player.play(_sabotage_card(1.0, 0.05), wave)
+	var cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)]
+	var path := EnemyPath.new(cells, _map.grid)
+	for id in EnemyRegistry.PATHS:
+		var enemy := Enemy.new()
+		enemy.setup(EnemyRegistry.get_enemy(id), path, 100.0)
+		enemy.speed *= wave.speed_multiplier # As WaveSpawner does.
+		enemy.apply_slow(1.0, 10.0)
+		enemy.apply_slow(1.0, 10.0)
+		_check(is_equal_approx(enemy.get_current_speed(), enemy.data.speed * 0.5 * 0.05), "%s: both slows multiply" % id)
+		enemy.advance(1.0)
+		_check(enemy.distance > 0.0, "%s still moves" % id)
+		enemy.free()
+
+
+## Played sabotage is part of the saved run; the wave isn't made again from the seed.
+func _test_sabotage_is_saved() -> void:
+	var wave := _run_ctl.upcoming_wave
+	_player.play(CardRegistry.get_card(&"wilt"), wave)
+	_player.play(_sabotage_card(0.8, 0.7, &"potato"), wave)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(_run_ctl.to_dict()))
+	var loaded := RunController.new()
+	loaded.spawner = FakeSpawner.new()
+	_check(loaded.from_dict(saved), "the sabotaged run loads")
+	var restored := loaded.upcoming_wave
+	_check(is_equal_approx(restored.health_multiplier, 0.64) and is_equal_approx(restored.speed_multiplier, 0.7),
+			"multipliers restored")
+	_check(restored.get_enemy_count() == 4 and restored.get_enemy_types() == [EnemyRegistry.get_enemy(&"carrot")],
+			"the removed enemy type stays away")
+	var player := CardPlayer.new(CardContext.new(loaded, _placer, _sugar))
+	_check(player.play(_sabotage_card(1.0, 0.5), restored) and restored.speed_multiplier == WaveData.MIN_SABOTAGED_SPEED,
+			"the floor counts the slow from before the save")
+	loaded.end_build_phase()
+	_check(is_same((loaded.spawner as FakeSpawner).waves[0], restored), "the spawner gets the restored wave")
+	loaded.spawner.free()
+	loaded.free()
+
+
+func _test_upgrades_recorded() -> void:
+	var tower := _tower()
+	var other := _tower(&"jellybean_shooter", FREE_2)
+	var coating := CardRegistry.get_card(&"sour_coating")
+	var custom := _upgrade_card({"fire_rate": 2.0})
+	var seen := []
+	_player.card_played.connect(func(_c: CardData, target: Variant) -> void:
+			seen.append((target as Tower).upgrades.size()))
+	for card: CardData in [coating, custom, coating]:
+		_player.play(card, tower)
+	var expected: Array[StringName] = [&"sour_coating", &"test", &"sour_coating"]
+	_check(tower.upgrades == expected, "card ids recorded in order")
+	_check(seen == [1, 2, 3], "recorded before card_played")
+	_check(not _player.play(_upgrade_card({"splash_radius": 2.0}), tower) and tower.upgrades == expected,
+			"a refused card isn't recorded")
+	_check(other.upgrades.is_empty(), "the other tower has none")
 
 
 ## A listener may play another card at once.

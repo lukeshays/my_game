@@ -21,6 +21,7 @@ func _init() -> void:
 	_test_totals()
 	_test_duration()
 	_test_copy()
+	_test_slow_down()
 	_test_remove_enemy_type()
 	_test_dict_round_trip()
 	_test_bad_dicts()
@@ -148,6 +149,20 @@ func _test_copy() -> void:
 	c.health_multiplier = 0.1
 	c.speed_multiplier = 0.1
 	_check(w.to_dict() == before, "changing the copy leaves the original alone")
+
+
+func _test_slow_down() -> void:
+	var w := _make()
+	w.slow_down(0.8)
+	_check(is_equal_approx(w.speed_multiplier, 0.8) and w.can_slow_down(), "slowed in full above the floor")
+	w.slow_down(0.1)
+	_check(w.speed_multiplier == WaveDataScript.MIN_SABOTAGED_SPEED and not w.can_slow_down(), "stops at the floor")
+	w.speed_multiplier = 0.3
+	w.slow_down(0.9)
+	_check(w.speed_multiplier == 0.3 and not w.can_slow_down(), "a wave made slower than the floor isn't sped up")
+	w.speed_multiplier = 1.5
+	w.slow_down(0.5)
+	_check(is_equal_approx(w.speed_multiplier, 0.75), "a fast wave is slowed by the same factor")
 
 
 func _test_remove_enemy_type() -> void:

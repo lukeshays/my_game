@@ -4,7 +4,7 @@ extends Node2D
 ## instances res://scenes/towers/tower.tscn, calls setup() and positions it.
 ##
 ## Runtime state lives here, not in the TowerData: setup() copies the attack
-## stats into this instance, and upgrade cards (T34) should change those copies.
+## stats into this instance, and upgrade cards change those copies.
 ## The TowerData resource is shared by every tower of its type and is never
 ## modified. Read stats from the tower, not from `data`, when attacking.
 ##
@@ -82,6 +82,11 @@ var projectile_type := TowerData.ProjectileType.SINGLE
 var projectile_speed: float = 0.0
 var splash_radius: float = 0.0
 var slow_amount: float = 0.0
+
+## Ids of the upgrade cards played on this tower, oldest first. Only a record, for
+## saving and for showing to the player: CardPlayer and TowerPlacer add to it when
+## they apply an upgrade to the stats above.
+var upgrades: Array[StringName] = []
 
 ## Node that launched projectiles are added to. It must share the enemies' local
 ## space, so TowerPlacer sets it to the Map. Shots are not children of the tower,

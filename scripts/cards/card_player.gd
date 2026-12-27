@@ -114,6 +114,8 @@ func play(card: CardData, target: Variant) -> bool:
 	# not still see the old Sugar. After can_play() the effect can't fail.
 	_pay(card)
 	card.effect.apply(target, context)
+	if card.effect is UpgradeTowerEffect:
+		(target as Tower).upgrades.append(card.id)
 	card_played.emit(card, target)
 	return true
 

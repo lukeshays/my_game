@@ -8,9 +8,14 @@ extends Resource
 ## types still mix on the path, because fast ones catch up with slow ones. For
 ## interleaved spawns, use several small groups.
 ##
-## Changing a wave (sabotage cards, T35): a wave loaded from a .tres is shared,
-## so take a copy() and change that. Weaken it with the multipliers below or
-## remove_enemy_type(). Never edit the EnemyData: every wave shares it.
+## Changing a wave (sabotage cards): a wave loaded from a .tres is shared,
+## so take a copy() and change that. Weaken it with health_multiplier,
+## slow_down() or remove_enemy_type(). Never edit the EnemyData: every wave shares it.
+
+## Sabotage can't bring speed_multiplier below this. The strongest tower slow
+## (Enemy.MAX_SLOW) comes on top of it, and since both only scale the speed, an
+## enemy never stops completely.
+const MIN_SABOTAGED_SPEED := 0.5
 
 @export var groups: Array[WaveGroup] = []
 
@@ -72,6 +77,18 @@ func get_estimated_duration(path_length: float) -> float:
 			walk = path_length / (g.enemy.speed * speed_multiplier)
 		longest = maxf(longest, last_spawn + walk)
 	return longest
+
+
+## Multiplies the speed by `multiplier` (at most 1), but not to below
+## MIN_SABOTAGED_SPEED. A wave that is already slower than that stays as it is.
+func slow_down(multiplier: float) -> void:
+	speed_multiplier = minf(speed_multiplier, maxf(speed_multiplier * multiplier, MIN_SABOTAGED_SPEED))
+
+
+## False once slow_down() can't make the wave any slower.
+func can_slow_down() -> bool:
+	return speed_multiplier > MIN_SABOTAGED_SPEED \
+			and not is_equal_approx(speed_multiplier, MIN_SABOTAGED_SPEED)
 
 
 ## Removes every group of this enemy type and returns how many enemies that

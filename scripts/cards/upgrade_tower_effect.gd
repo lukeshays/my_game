@@ -1,13 +1,14 @@
 class_name UpgradeTowerEffect
 extends CardEffect
-## Boosts the stats of one placed tower (upgrade cards, T34).
+## Boosts the stats of one placed tower (upgrade cards).
 ##
 ## Every stat uses a multiplier on the tower's current value, where 1.0 means no
 ## change. With only multipliers, the order in which upgrades are played on a
 ## tower never matters. A value below 1.0 is allowed, for trade-off cards.
 ##
 ## Upgrades change the tower's own stats, for the rest of the run, and stack by
-## multiplying: two +50% cards give x2.25.
+## multiplying: two +50% cards give x2.25. The tower's list of played cards
+## (Tower.upgrades) is kept by the caller, because an effect doesn't know its card.
 ##
 ## A tower is only a valid target if the card improves a stat it uses. A splash
 ## card can't be played on a tower without splash, not even if the card also has
@@ -37,7 +38,11 @@ func get_target_problem(target: Variant, context: CardContext) -> String:
 
 
 func apply(target: Variant, _context: CardContext) -> void:
-	var tower: Tower = target
+	apply_to(target)
+
+
+## The upgrade itself, without a context: also used to restore saved towers.
+func apply_to(tower: Tower) -> void:
 	tower.damage *= damage_multiplier
 	tower.fire_rate *= fire_rate_multiplier
 	tower.attack_range *= attack_range_multiplier

@@ -372,7 +372,61 @@ func _test_demo() -> void:
 	await process_frame
 	for tap: Callable in [_touch_tap, _click]:
 		await _test_demo_with(demo, tap, "touch" if tap == _touch_tap else "mouse")
+	await _test_demo_info(demo)
 	demo.free()
+
+
+## The demo's texts about the next wave and the selected tower (T33).
+func _test_demo_info(demo: Node) -> void:
+	var placer: TowerPlacer = demo.get_node("Map/TowerPlacer")
+	var map: Map = demo.get_node("Map")
+	var selector: CellSelector = demo.get_node("Map/CellSelector")
+	var run: RunController = demo.get_node("RunController")
+	var status: Label = demo.get_node("Hud/Bar/Status")
+	var info: Label = demo.get("_tower_info")
+	placer.clear()
+	run.start_run(1)
+	run.upcoming_wave.slow_down(0.7)
+	await process_frame
+	_check(status.text.contains("70% speed") and not status.text.contains("min"), "demo: shows the slowed wave")
+	_check(not info.visible, "demo: no tower text without a selected tower")
+	run.upcoming_wave.slow_down(0.7)
+	await process_frame
+	await process_frame
+	_check(status.text.contains("50% speed min"), "demo: shows the speed floor")
+	_check(status.get_global_rect().end.y <= 1080.0 - HandView.HEIGHT, "demo: the status ends above the hand")
+	_check(status.get_global_rect().end.x <= 216.0, "demo: the status stays left of the map (ends at %s)"
+			% status.get_global_rect().end.x)
+
+	# Corners and centre, so that the text is moved to stay inside the map.
+	var placed := 0
+	var grid := map.grid
+	var half := Vector2.ONE * grid.cell_size * 0.5
+	var area := Rect2(grid.grid_to_world(Vector2i.ZERO) - half, Vector2(grid.width, grid.height) * grid.cell_size)
+	for cell: Vector2i in [Vector2i(0, 0), Vector2i(grid.width - 1, 0), Vector2i(0, grid.height - 1),
+			Vector2i(grid.width - 1, grid.height - 1), Vector2i(5, 5)]:
+		var tower := placer.place(cell, TowerRegistry.get_tower(&"jellybean_shooter"))
+		if tower == null:
+			continue
+		placed += 1
+		selector.select(cell)
+		await process_frame
+		await process_frame
+		_check(info.visible and info.text.contains("No upgrades"), "demo: a plain tower at %s" % cell)
+		var player := CardPlayer.new(CardContext.new(run, placer, Sugar.new(10)))
+		player.play(_coating(), tower)
+		player.play(_coating(), tower)
+		await process_frame
+		await process_frame
+		_check(info.text.contains("+ Sour Coating x2") and info.text.contains(CardEffect.format_number(tower.damage)),
+				"demo: its upgrades and damage")
+		var rect := Rect2(info.position, info.size)
+		_check(area.grow(0.5).encloses(rect) and not rect.has_point(tower.position),
+				"demo: text at %s is on the map, beside the tower (%s)" % [cell, rect])
+	_check(placed >= 3, "demo: several positions tried")
+	selector.deselect()
+	await process_frame
+	_check(not info.visible, "demo: the text goes with the selection")
 
 
 func _test_demo_with(demo: Node, tap: Callable, label: String) -> void:
