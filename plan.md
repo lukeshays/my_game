@@ -35,7 +35,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T11** Health bar shown above enemies. (T10)
 - [x] **T12** Lives system: an enemy reaching the end subtracts lives, and the game signals "game over" at 0. (T10)
 - [x] **T13** Define Pea Pod, Carrot and Potato. (T9)
-- [ ] **T14** Onion: splits into smaller onions when defeated. (T10)
+- [x] **T14** Onion: splits into smaller onions when defeated. (T10)
 
 ## Phase 3: Towers
 - [x] **T15** Tower data definition: range, damage, fire rate, projectile type. (T1)
@@ -61,7 +61,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T29** Card effect system: each card declares its target (a cell, a tower, the next wave, or none) and applies its effect. (T28)
 - [x] **T30** Deck logic: draw, discard and exhaust piles, shuffling, drawing 5 each build phase. (T28)
 - [x] **T31** Sugar: refills each round and is spent to play cards. (T26)
-- [ ] **T32** Hand UI: cards along the screen edge; tap a card, then tap a target. (T8, T30)
+- [x] **T32** Hand UI: cards along the screen edge; tap a card, then tap a target. (T8, T30)
 - [ ] **T33** Tower, upgrade and sabotage cards end to end (T29 already made all three effects work): save tower upgrades in placements, put a floor on stacked speed sabotage, and a card demo that plays them. (T29, T32)
 - **T34** *(merged into T33)*
 - **T35** *(merged into T33)*
