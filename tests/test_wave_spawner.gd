@@ -8,6 +8,7 @@ extends SceneTree
 const DemoScene := preload("res://scenes/debug/wave_demo.tscn")
 const PEA_POD := preload("res://data/enemies/pea_pod.tres")
 const CARROT := preload("res://data/enemies/carrot.tres")
+const ONION := preload("res://data/enemies/onion.tres")
 const POTATO := preload("res://data/enemies/potato.tres")
 
 const STEP := 0.1
@@ -31,7 +32,8 @@ func _run() -> void:
 			_test_multipliers, _test_works_on_a_copy, _test_finish_after_kills,
 			_test_all_dead_before_last_spawn, _test_empty_wave, _test_rejections,
 			_test_lives, _test_finish_comes_after_other_listeners, _test_stop_wave,
-			_test_stop_from_listeners, _test_restart_from_finished, _test_freed_enemy]:
+			_test_stop_from_listeners, _test_restart_from_finished, _test_freed_enemy,
+			_test_enemies_left]:
 		_set_up()
 		test.call()
 		_map.free()
@@ -329,6 +331,24 @@ func _test_freed_enemy() -> void:
 	_spawner.get_alive_enemies()[0].free()
 	_spawner.stop_wave()
 	_check(not _spawner.is_running(), "stop copes with a freed enemy")
+
+
+func _test_enemies_left() -> void:
+	_check(_spawner.get_enemies_left() == 0, "none left when idle")
+	_spawner.start_wave(_wave([_group(PEA_POD, 2, 1.0, 0.0), _group(ONION, 1, 1.0, 1.0)]))
+	_check(_spawner.get_enemies_left() == 3, "all left before the first spawn")
+	_step()
+	_check(_spawner.get_enemies_left() == 3, "spawning doesn't change it")
+	_kill_all()
+	_check(_spawner.get_enemies_left() == 2, "a kill does")
+	_steps(10)
+	_kill_all()
+	_check(_spawner.get_enemies_left() == 1, "right between two groups")
+	_steps(10)
+	_kill_all()
+	_check(_spawner.get_enemies_left() == 2, "an onion becomes two sprouts")
+	_spawner.stop_wave()
+	_check(_spawner.get_enemies_left() == 0, "none left after stopping")
 
 
 func _kill_all_valid() -> void:

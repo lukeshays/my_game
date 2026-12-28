@@ -1,5 +1,5 @@
 extends Node2D
-## Debug demo for the hand UI (T32): a whole run played with cards.
+## Debug demo for the hand UI (T32) and the HUD (T41): a whole run played with cards.
 ##
 ##   Tap / click a card        select it; again, or empty space, to cancel
 ##   Tap a highlighted target  play the selected card there
@@ -7,7 +7,7 @@ extends Node2D
 ##   "Play"                    play the selected economy card
 ##   Tap / click a tower       without a selected card: show its range, stats and upgrades
 ##   "Start wave" (right)      start the wave
-##   "Continue" (top left)     skip the reward pause / new run
+##   "Continue" (top right)    skip the reward pause / new run
 ##   Space                     whichever of those two buttons is enabled
 ##   K                         skip the running wave
 ##   F                         toggle 2x speed
@@ -21,7 +21,6 @@ extends Node2D
 ## Not part of the game; safe to delete once the real run screen exists.
 
 const REWARD_PAUSE := 2.0
-const BAR_MARGIN := 16.0
 const TOWER_INFO_FONT_SIZE := 28
 
 @onready var _run: RunController = $RunController
@@ -31,6 +30,7 @@ const TOWER_INFO_FONT_SIZE := 28
 @onready var _targets: CardTargetOverlay = $Map/CardTargetOverlay
 @onready var _camera: MapCamera = $MapCamera
 @onready var _hand: HandView = $Hud/HandView
+@onready var _hud: Hud = $Hud/RunHud
 @onready var _bar: Control = $Hud/Bar
 @onready var _next_button: Button = $Hud/Bar/NextButton
 @onready var _start_wave: StartWaveButton = $Hud/StartWaveButton
@@ -51,6 +51,7 @@ func _ready() -> void:
 	_targets.setup(selection)
 	_hand.setup(selection, _camera)
 	_start_wave.setup(_run, _camera)
+	_hud.setup(_run, _sugar, _camera)
 
 	_camera.fitted.connect(func(_fit: MapCamera.Fit) -> void: _place_bar())
 	_place_bar()
@@ -124,29 +125,16 @@ func _on_phase_changed(phase: RunController.Phase, _previous: RunController.Phas
 	_next_button.disabled = not run_over and phase != RunController.Phase.REWARD
 
 
-## The bar is in the column that the camera's left margin keeps free.
+## Debug-only controls, above the Start wave button in the column it reserves.
 func _place_bar() -> void:
-	_bar.position = _camera.get_safe_rect().position + Vector2(BAR_MARGIN, BAR_MARGIN)
+	var safe := _camera.get_safe_rect()
+	_bar.position = Vector2(safe.end.x - StartWaveButton.GAP - StartWaveButton.SIZE.x,
+			safe.position.y + StartWaveButton.GAP)
 
 
 func _get_status() -> String:
-	var lines := PackedStringArray([
-		RunController.Phase.find_key(_run.phase),
-		"Wave %d/%d" % [_run.wave_number, _run.total_waves],
-		"Lives %d" % _run.lives.current,
-		"",
-		"Draw %d" % _deck.draw_pile.size(),
-		"Discard %d" % _deck.discard_pile.size(),
-		"Exhaust %d" % _deck.exhaust_pile.size(),
-	])
-	if _run.upcoming_wave != null:
-		lines.append("")
-		lines.append("Next wave:")
-		lines.append("%d enemies" % _run.upcoming_wave.get_enemy_count())
-		lines.append("%d%% health" % roundi(_run.upcoming_wave.health_multiplier * 100.0))
-		lines.append("%d%% speed%s" % [roundi(_run.upcoming_wave.speed_multiplier * 100.0),
-				"" if _run.upcoming_wave.can_slow_down() else " min"])
-	return "\n".join(lines)
+	return "DEBUG\nDraw %d\nDiscard %d\nExhaust %d" % [
+			_deck.draw_pile.size(), _deck.discard_pile.size(), _deck.exhaust_pile.size()]
 
 
 func _add_tower_info() -> void:

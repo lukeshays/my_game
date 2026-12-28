@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://scripts/ui/card_target_overlay.gd" id="10_targets"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hand_view.tscn" id="11_hand"]
 [ext_resource type="PackedScene" path="res://scenes/ui/start_wave_button.tscn" id="12_start"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="13_hud"]
 
 [node name="HandDemo" type="Node2D"]
 script = ExtResource("1_demo")
@@ -44,23 +45,23 @@ script = ExtResource("8_spawner")
 [node name="MapCamera" type="Camera2D" parent="." node_paths=PackedStringArray("map")]
 script = ExtResource("6_camera")
 map = NodePath("../Map")
-margin_left = 216.0
 
 [node name="Hud" type="CanvasLayer" parent="."]
 
 [node name="Bar" type="VBoxContainer" parent="Hud"]
-offset_right = 184.0
-offset_bottom = 700.0
+offset_right = 200.0
 mouse_filter = 2
 theme_override_constants/separation = 16
 
 [node name="NextButton" type="Button" parent="Hud/Bar"]
-custom_minimum_size = Vector2(184, 110)
+custom_minimum_size = Vector2(200, 110)
 focus_mode = 0
 theme_override_font_sizes/font_size = 28
 
 [node name="Status" type="Label" parent="Hud/Bar"]
 theme_override_font_sizes/font_size = 26
+
+[node name="RunHud" parent="Hud" instance=ExtResource("13_hud")]
 
 [node name="StartWaveButton" parent="Hud" instance=ExtResource("12_start")]
 

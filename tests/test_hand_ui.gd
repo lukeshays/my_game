@@ -304,7 +304,6 @@ func _test_card_rects() -> void:
 			var ok := rects.size() == count
 			for i in count:
 				ok = ok and safe.encloses(rects[i]) and rects[i].size.x >= 140.0 \
-						and rects[i].position.x >= safe.position.x + HandView.SUGAR_WIDTH \
 						and (i == 0 or rects[i].position.x > rects[i - 1].end.x)
 			_check(ok, "%d cards fit in %s" % [count, safe])
 
@@ -322,7 +321,7 @@ func _test_safe_area() -> void:
 	await process_frame
 	_sel.tap_card(_in_hand(_deck, _wilt()))
 	var safe := camera.get_safe_rect()
-	var controls: Array[Control] = [hand.get_node("Sugar"), hand.get_node("Message"), hand.get_node("Confirm")]
+	var controls: Array[Control] = [hand.get_node("Message"), hand.get_node("Confirm")]
 	for card in _deck.hand:
 		controls.append(hand.get_card_view(card))
 	for control in controls:
@@ -376,7 +375,7 @@ func _test_demo() -> void:
 	demo.free()
 
 
-## The demo's texts about the next wave and the selected tower (T33).
+## The demo's debug texts: the piles and the selected tower (T33).
 func _test_demo_info(demo: Node) -> void:
 	var placer: TowerPlacer = demo.get_node("Map/TowerPlacer")
 	var map: Map = demo.get_node("Map")
@@ -386,17 +385,15 @@ func _test_demo_info(demo: Node) -> void:
 	var info: Label = demo.get("_tower_info")
 	placer.clear()
 	run.start_run(1)
-	run.upcoming_wave.slow_down(0.7)
 	await process_frame
-	_check(status.text.contains("70% speed") and not status.text.contains("min"), "demo: shows the slowed wave")
+	await process_frame
+	_check(status.text.begins_with("DEBUG") and status.text.contains("Draw "), "demo: the piles, marked as debug info")
 	_check(not info.visible, "demo: no tower text without a selected tower")
-	run.upcoming_wave.slow_down(0.7)
-	await process_frame
-	await process_frame
-	_check(status.text.contains("50% speed min"), "demo: shows the speed floor")
-	_check(status.get_global_rect().end.y <= 1080.0 - HandView.HEIGHT, "demo: the status ends above the hand")
-	_check(status.get_global_rect().end.x <= 216.0, "demo: the status stays left of the map (ends at %s)"
-			% status.get_global_rect().end.x)
+	var start: Control = demo.get_node("Hud/StartWaveButton")
+	var camera: MapCamera = demo.get_node("MapCamera")
+	_check(status.get_global_rect().end.y <= start.get_global_rect().position.y, "demo: they end above Start wave")
+	_check(status.get_global_rect().position.x >= camera.current_fit.grid_screen_rect.end.x,
+			"demo: and stay right of the map")
 
 	# Corners and centre, so that the text is moved to stay inside the map.
 	var placed := 0

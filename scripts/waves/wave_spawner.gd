@@ -136,6 +136,17 @@ func get_alive_enemies() -> Array[Enemy]:
 	return _alive.duplicate()
 
 
+## Enemies the running wave still has to send plus those on the map. 0 when idle.
+## Goes up when an enemy splits.
+func get_enemies_left() -> int:
+	if not is_running():
+		return 0
+	var left := _alive.size() - _group_spawned
+	for i in range(_group_index, _wave.groups.size()):
+		left += _wave.groups[i].count
+	return left
+
+
 ## Counts for the current wave, or the last one when idle:
 ## {"spawned": int, "killed": int, "escaped": int}.
 func get_stats() -> Dictionary:

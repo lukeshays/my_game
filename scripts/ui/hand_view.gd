@@ -1,7 +1,8 @@
 class_name HandView
 extends Control
-## The hand along the bottom of the screen (T32): the cards, the Sugar left, a
-## line of text and the confirm button. All decisions are HandSelection's.
+## The hand along the bottom of the screen (T32): the cards, a line of text
+## and the confirm button. All decisions are HandSelection's. The Sugar left is in
+## the Hud.
 ##
 ## Put scenes/ui/hand_view.tscn in a CanvasLayer and call setup(). It keeps itself
 ## in the camera's safe area, and reserves its height at the bottom of the camera
@@ -20,7 +21,6 @@ const MESSAGE_HEIGHT := 44.0
 const BOTTOM_PADDING := 8.0
 ## Height of the whole strip above the bottom of the safe area.
 const HEIGHT := MESSAGE_HEIGHT + LIFT + CARD_SIZE.y + BOTTOM_PADDING
-const SUGAR_WIDTH := 170.0
 const CONFIRM_SIZE := Vector2(460.0, 100.0)
 
 const REASON_SECONDS := 2.0
@@ -38,7 +38,6 @@ var _views: Dictionary[CardInstance, CardView] = {}
 
 @onready var _background: Button = $Background
 @onready var _message: Label = $Message
-@onready var _sugar: Label = $Sugar
 @onready var _cards: Control = $Cards
 @onready var _confirm: Button = $Confirm
 @onready var _reason_timer: Timer = $ReasonTimer
@@ -66,12 +65,12 @@ func get_card_view(card: CardInstance) -> CardView:
 
 
 ## Where `count` cards go, unselected, inside the safe area (viewport units).
-## They are centred next to the Sugar, and get narrower when they don't fit.
+## They are centred, and get narrower when they don't fit.
 static func get_card_rects(safe: Rect2, count: int) -> Array[Rect2]:
 	var rects: Array[Rect2] = []
 	if count <= 0:
 		return rects
-	var left := safe.position.x + SUGAR_WIDTH + GAP
+	var left := safe.position.x + GAP
 	var available := safe.end.x - GAP - left
 	var width := minf(CARD_SIZE.x, (available - GAP * (count - 1)) / count)
 	var total := width * count + GAP * (count - 1)
@@ -84,8 +83,6 @@ static func get_card_rects(safe: Rect2, count: int) -> Array[Rect2]:
 
 func _on_selection_changed() -> void:
 	_update_views()
-	var sugar := _selection.player.context.sugar
-	_sugar.text = "Sugar\n%d/%d" % [sugar.current, sugar.per_round]
 	_confirm.visible = _selection.needs_confirm()
 	if _confirm.visible:
 		var on_wave := _selection.selected.data.get_target_kind() == CardEffect.TargetKind.NEXT_WAVE
@@ -121,8 +118,6 @@ func _update_layout() -> void:
 	# The whole width, so that taps beside the safe area don't reach the map.
 	_place(_background, Rect2(0.0, top, viewport_size.x, viewport_size.y - top))
 	_place(_message, Rect2(safe.position.x, top, safe.size.x, MESSAGE_HEIGHT))
-	_place(_sugar, Rect2(safe.position.x + GAP, safe.end.y - BOTTOM_PADDING - CARD_SIZE.y,
-			SUGAR_WIDTH - GAP, CARD_SIZE.y))
 	var hand := _selection.deck.hand
 	var rects := get_card_rects(safe, hand.size())
 	for i in hand.size():
