@@ -303,10 +303,11 @@ func _test_demo(tap: Callable, label: String) -> void:
 	_check(not selector.has_selection and placer.get_towers().is_empty(), label + ": no tap reached the map")
 
 	_key(KEY_K)
-	_check(run.phase == Phase.REWARD and not next.disabled and start.disabled, label + ": K ends the wave")
-	await process_frame
-	tap.call(next.get_global_rect().get_center())
-	_check(run.phase == Phase.BUILD and run.wave_number == 2, label + ": Continue skips the pause")
+	_check(run.phase == Phase.REWARD and next.disabled and start.disabled, label + ": K ends the wave")
+	run.finish_reward() # The reward screen has its own tests.
+	# While it fades out it blocks taps.
+	await create_timer(RewardScreen.FADE_SECONDS + 0.2, true, false, true).timeout
+	_check(run.phase == Phase.BUILD and run.wave_number == 2, label + ": on to the next build phase")
 	_key(KEY_SPACE)
 	_check(run.phase == Phase.WAVE and run.wave_number == 2, label + ": Space starts the wave")
 	_key(KEY_F)

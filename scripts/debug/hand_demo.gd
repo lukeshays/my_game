@@ -7,8 +7,9 @@ extends Node2D
 ##   "Play"                    play the selected economy card
 ##   Tap / click a tower       without a selected card: show its range, stats and upgrades
 ##   "Start wave" (right)      start the wave
-##   "Continue" (top right)    skip the reward pause / new run
-##   Space                     whichever of those two buttons is enabled
+##   After a wave              tap one of the 3 cards and take it, or skip
+##   "New run" (top right)     once the run is won or lost
+##   Space                     Start wave or New run, whichever is enabled
 ##   K                         skip the running wave
 ##   F                         toggle 2x speed
 ##
@@ -20,7 +21,6 @@ extends Node2D
 ##   godot --path <project> res://scenes/debug/hand_demo.tscn
 ## Not part of the game; safe to delete once the real run screen exists.
 
-const REWARD_PAUSE := 2.0
 const TOWER_INFO_FONT_SIZE := 28
 
 @onready var _run: RunController = $RunController
@@ -34,11 +34,11 @@ const TOWER_INFO_FONT_SIZE := 28
 @onready var _bar: Control = $Hud/Bar
 @onready var _next_button: Button = $Hud/Bar/NextButton
 @onready var _start_wave: StartWaveButton = $Hud/StartWaveButton
+@onready var _reward: RewardScreen = $Hud/RewardScreen
 @onready var _status: Label = $Hud/Bar/Status
 
 var _deck := Deck.new()
 var _sugar := Sugar.new()
-var _reward_left := 0.0
 ## Stats and upgrades of the selected tower, next to it on the map.
 var _tower_info := Label.new()
 
@@ -52,6 +52,7 @@ func _ready() -> void:
 	_hand.setup(selection, _camera)
 	_start_wave.setup(_run, _camera)
 	_hud.setup(_run, _sugar, _camera)
+	_reward.setup(_run, _deck, _camera)
 
 	_camera.fitted.connect(func(_fit: MapCamera.Fit) -> void: _place_bar())
 	_place_bar()
@@ -66,11 +67,7 @@ func _ready() -> void:
 	_start_run()
 
 
-func _process(delta: float) -> void:
-	if _run.phase == RunController.Phase.REWARD:
-		_reward_left -= delta
-		if _reward_left <= 0.0:
-			_run.finish_reward()
+func _process(_delta: float) -> void:
 	_status.text = _get_status()
 	_update_tower_info()
 
@@ -97,8 +94,6 @@ func _next() -> void:
 	match _run.phase:
 		RunController.Phase.BUILD:
 			_run.end_build_phase()
-		RunController.Phase.REWARD:
-			_run.finish_reward()
 		RunController.Phase.WON, RunController.Phase.LOST:
 			_start_run()
 
@@ -119,10 +114,7 @@ func _make_cards() -> Array[CardData]:
 
 
 func _on_phase_changed(phase: RunController.Phase, _previous: RunController.Phase) -> void:
-	_reward_left = REWARD_PAUSE
-	var run_over := phase in [RunController.Phase.WON, RunController.Phase.LOST]
-	_next_button.text = "New run\n(Space)" if run_over else "Continue\n(Space)"
-	_next_button.disabled = not run_over and phase != RunController.Phase.REWARD
+	_next_button.disabled = phase not in [RunController.Phase.WON, RunController.Phase.LOST]
 
 
 ## Debug-only controls, above the Start wave button in the column it reserves.

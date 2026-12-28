@@ -13,6 +13,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hand_view.tscn" id="11_hand"]
 [ext_resource type="PackedScene" path="res://scenes/ui/start_wave_button.tscn" id="12_start"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="13_hud"]
+[ext_resource type="PackedScene" path="res://scenes/ui/reward_screen.tscn" id="14_reward"]
 
 [node name="HandDemo" type="Node2D"]
 script = ExtResource("1_demo")
@@ -57,6 +58,8 @@ theme_override_constants/separation = 16
 custom_minimum_size = Vector2(200, 110)
 focus_mode = 0
 theme_override_font_sizes/font_size = 28
+text = "New run
+(Space)"
 
 [node name="Status" type="Label" parent="Hud/Bar"]
 theme_override_font_sizes/font_size = 26
@@ -66,3 +69,5 @@ theme_override_font_sizes/font_size = 26
 [node name="StartWaveButton" parent="Hud" instance=ExtResource("12_start")]
 
 [node name="HandView" parent="Hud" instance=ExtResource("11_hand")]
+
+[node name="RewardScreen" parent="Hud" instance=ExtResource("14_reward")]

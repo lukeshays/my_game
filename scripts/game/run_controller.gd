@@ -129,7 +129,8 @@ func end_build_phase() -> bool:
 	return true
 
 
-## REWARD -> BUILD for the next wave. Placeholder until the reward screen (T37).
+## REWARD -> BUILD for the next wave. RewardScreen (T37) calls it once the player
+## has taken or skipped a card.
 func finish_reward() -> bool:
 	if not _require_phase(Phase.REWARD, "finish_reward"):
 		return false
