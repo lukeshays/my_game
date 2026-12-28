@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" uid="uid://dakpxh7x6gk8b" path="res://scripts/characters/character_data.gd" id="1_character"]
+[ext_resource type="Script" uid="uid://dwr7bhte3b4p1" path="res://scripts/characters/no_passive.gd" id="2_passive"]
+
+[sub_resource type="Resource" id="passive"]
+script = ExtResource("2_passive")
+
+[resource]
+script = ExtResource("1_character")
+id = &"placeholder"
+display_name = "Placeholder Hero"
+description = "Temporary character with the basic deck."
+starter_deck = Dictionary[StringName, int]({
+&"jellybean_shooter": 4,
+&"lollipop_catapult": 1,
+&"sour_coating": 2,
+&"fizzy_pop": 1,
+&"sticky_syrup": 1,
+&"candy_jar": 1
+})
+exclusive_cards = Array[StringName]([])
+passive = SubResource("passive")
+color = Color(0.9, 0.3, 0.6, 1)
