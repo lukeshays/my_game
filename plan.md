@@ -80,6 +80,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [ ] **T43** Save the run after each round and resume it on relaunch. (T26, T30)
 - [ ] **T44** Placeholder art: simple, distinct shapes and colors for candy and veggies. (T13, T19–T21)
 - [ ] **T45** Debug tools: skip wave, add any card, 2× game speed. (T26)
+- [ ] **T48** Bigger tap targets on phones: the hand folds away when no card is selected so the map can use the full height, and taps snap to the nearest valid cell. (T32, T41)
 
 ## Phase 9: Playtest
 - [ ] **T46** Build to Android and play full runs. (all of the above)
