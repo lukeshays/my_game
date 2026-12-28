@@ -52,6 +52,9 @@ func on_card_played(_card: CardData, _target: Variant, _context: CardContext) ->
 ## resumed tower already has its upgrades by now, a new one gets them later, and
 ## both must end up the same.
 ##
+## Don't read context.run, .sugar or .deck here: when a save is resumed, they are only
+## restored after the towers.
+##
 ## Rewards such as Sugar don't belong here, because resuming would give them again.
 ## Use on_card_played() for those.
 func on_tower_placed(_tower: Tower, _context: CardContext) -> void:

@@ -13,6 +13,10 @@ extends Node2D
 ##   Space                     Start wave or New run, whichever is enabled
 ##   K                         skip the running wave
 ##   F                         toggle 2x speed
+##   N                         new run at any time, giving up the current one
+##
+## The run is saved in user://hand_demo_run.json and resumed at the next launch. If the
+## demo was closed during a wave, it resumes in the build phase before that wave.
 ##
 ## The deck is one of every card, plus 2 more Jellybean Shooter and 1 more Cotton
 ## Candy Cloud, so that every upgrade soon has a tower to go on.
@@ -23,6 +27,12 @@ extends Node2D
 ## Not part of the game; safe to delete once the real run screen exists.
 
 const TOWER_INFO_FONT_SIZE := 28
+## Not RunSave.PATH: the real game must not resume a run with the demo's deck.
+const SAVE_PATH := "user://hand_demo_run.json"
+const CHARACTER_ID := &"placeholder"
+
+## Where to save. Change it before adding the demo to the tree; "" never saves.
+var save_path := SAVE_PATH
 
 @onready var _run: RunController = $RunController
 @onready var _placer: TowerPlacer = $Map/TowerPlacer
@@ -40,19 +50,29 @@ const TOWER_INFO_FONT_SIZE := 28
 
 var _deck := Deck.new()
 var _sugar := Sugar.new()
+var _character: CharacterData
 ## Stats and upgrades of the selected tower, next to it on the map.
 var _tower_info := Label.new()
 
 
 func _ready() -> void:
+	# A headless test (--script) must not touch the save of whoever runs it.
+	if save_path == SAVE_PATH and get_tree().get_script() != null:
+		save_path = ""
+	var saved := RunSave.read(save_path) if save_path != "" else {}
+	_character = RunSave.get_character(saved)
+	if _character == null:
+		_character = CharacterRegistry.get_character(CHARACTER_ID)
 	SugarRunLink.link(_sugar, _run)
 	DeckRunLink.link(_deck, _run)
 	var player := CardPlayer.new(CardContext.new(_run, _placer, _sugar, _deck))
+	PassiveRunLink.link(_character.passive, player) # After the other links.
 	var selection := HandSelection.new(_deck, player)
 	_targets.setup(selection)
 	_hand.setup(selection, _camera, _selector)
 	_start_wave.setup(_run, _camera)
 	_hud.setup(_run, _sugar, _camera)
+	_reward.character = _character
 	_reward.setup(_run, _deck, _camera)
 
 	_camera.fitted.connect(func(_fit: MapCamera.Fit) -> void: _place_bar())
@@ -65,7 +85,16 @@ func _ready() -> void:
 	_run.phase_changed.connect(_on_phase_changed)
 	player.card_played.connect(func(card: CardData, target: Variant) -> void:
 			print("Hand demo: played %s on %s" % [card.id, target]))
-	_start_run()
+	if save_path != "":
+		var autosave := RunAutosave.new()
+		autosave.setup(player, _character, save_path)
+		add_child(autosave)
+	if not saved.is_empty() and RunSave.restore(saved, player.context, _character):
+		print("Hand demo: resumed wave %d of %d (%s phase) from %s" % [_run.wave_number,
+				_run.total_waves, "reward" if _run.phase == RunController.Phase.REWARD else "build", save_path])
+	else:
+		print("Hand demo: no usable save, starting a new run")
+		_start_run()
 
 
 func _process(_delta: float) -> void:
@@ -89,6 +118,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_run.skip_wave()
 		KEY_F:
 			Engine.time_scale = 1.0 if Engine.time_scale > 1.0 else 2.0
+		KEY_N:
+			_start_run()
 
 
 func _next() -> void:
@@ -99,12 +130,15 @@ func _next() -> void:
 			_start_run()
 
 
+## Discards the current run and its save.
 func _start_run() -> void:
+	if save_path != "":
+		RunSave.delete(save_path)
 	_selector.deselect()
 	_placer.clear()
 	var run_seed := WaveGenerator.new_run_seed()
 	_deck.setup(_make_cards(), run_seed)
-	_run.start_run(run_seed)
+	_run.start_run(run_seed, PassiveRunLink.make_lives(_character.passive))
 
 
 func _make_cards() -> Array[CardData]:
