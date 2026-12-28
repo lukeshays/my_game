@@ -14,6 +14,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - Cards cost Sugar, which refills each round, and there is no other currency. Each round gives 3 Sugar and cards cost 0–3 (decided with T28). Unspent Sugar is lost at the next refill: no carry-over (decided with T31).
 - Towers can't be moved or sold.
 - Exhausted cards are gone for the rest of the run, not just the current wave (decided with T30).
+- Starter deck (decided with T36): 4 Jellybean Shooter, 1 Lollipop Catapult, 2 Sour Coating, 1 Fizzy Pop, 1 Sticky Syrup, 1 Candy Jar.
 
 ---
 
@@ -65,7 +66,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T33** Tower, upgrade and sabotage cards end to end (T29 already made all three effects work): save tower upgrades in placements, put a floor on stacked speed sabotage, and a card demo that plays them. (T29, T32)
 - **T34** *(merged into T33)*
 - **T35** *(merged into T33)*
-- [~] **T36** Write about 15 card definitions. (T33) *(agent: t36-cards)*
+- [x] **T36** Write about 15 card definitions. (T33)
 
 ## Phase 7: Rewards & character
 - [ ] **T37** Reward screen: offer 3 random cards and add the one picked to the deck. (T26, T36)
