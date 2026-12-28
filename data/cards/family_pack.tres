@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" uid="uid://co1grj1rr8mwl" path="res://scripts/cards/card_data.gd" id="1_card"]
+[ext_resource type="Script" uid="uid://bgbyskwm1nfxi" path="res://scripts/cards/upgrade_tower_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2_effect")
+damage_multiplier = 1.5
+all_of_type = true
+
+[resource]
+script = ExtResource("1_card")
+id = &"family_pack"
+display_name = "Family Pack"
+description = "One tower and all others of its type on the map get {damage} damage."
+sugar_cost = 3
+type = 1
+rarity = 2
+exhausts = true
+effect = SubResource("effect")

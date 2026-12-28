@@ -3,7 +3,7 @@ extends RefCounted
 ## Decides whether a card can be played on a target, and plays it (T29).
 ##
 ## Usage, for "tap a card, then tap a target" (T32):
-##   var player := CardPlayer.new(CardContext.new(run, placer, sugar))
+##   var player := CardPlayer.new(CardContext.new(run, placer, sugar, deck))
 ##   player.check_card(card)             # is it playable at all? if not, why?
 ##   player.get_valid_targets(card)      # highlight these
 ##   player.check(card, target).text     # why the tapped target is refused
@@ -115,7 +115,8 @@ func play(card: CardData, target: Variant) -> bool:
 	_pay(card)
 	card.effect.apply(target, context)
 	if card.effect is UpgradeTowerEffect:
-		(target as Tower).upgrades.append(card.id)
+		for tower in (card.effect as UpgradeTowerEffect).get_affected_towers(target, context):
+			tower.upgrades.append(card.id)
 	card_played.emit(card, target)
 	return true
 

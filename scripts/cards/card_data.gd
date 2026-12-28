@@ -8,7 +8,7 @@ extends Resource
 ## back into its CardData.
 
 ## Values are saved in .tres files as numbers: add new types at the end (later:
-## SPELL, ECONOMY), never reorder or remove one.
+## SPELL), never reorder or remove one.
 enum Type {
 	## Places a new tower (PlaceTowerEffect).
 	TOWER,
@@ -16,6 +16,8 @@ enum Type {
 	UPGRADE,
 	## Weakens the next wave (SabotageWaveEffect).
 	SABOTAGE,
+	## Gives Sugar or draws cards (GainSugarEffect, DrawCardsEffect).
+	ECONOMY,
 }
 
 ## Saved as numbers too: only add at the end.
@@ -30,11 +32,13 @@ const TYPE_COLORS: Dictionary[Type, Color] = {
 	Type.TOWER: Color(0.95, 0.45, 0.65),
 	Type.UPGRADE: Color(0.98, 0.75, 0.25),
 	Type.SABOTAGE: Color(0.6, 0.45, 0.85),
+	Type.ECONOMY: Color(0.35, 0.78, 0.62),
 }
 const TYPE_LETTERS: Dictionary[Type, String] = {
 	Type.TOWER: "T",
 	Type.UPGRADE: "U",
 	Type.SABOTAGE: "S",
+	Type.ECONOMY: "E",
 }
 
 ## Stable key used by decks and saves to refer to this card (for example
@@ -122,4 +126,6 @@ func _effect_fits_type() -> bool:
 			return effect is UpgradeTowerEffect
 		Type.SABOTAGE:
 			return effect is SabotageWaveEffect
+		Type.ECONOMY:
+			return effect is GainSugarEffect or effect is DrawCardsEffect
 	return false

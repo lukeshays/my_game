@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" uid="uid://co1grj1rr8mwl" path="res://scripts/cards/card_data.gd" id="1_card"]
+[ext_resource type="Script" uid="uid://bgbyskwm1nfxi" path="res://scripts/cards/upgrade_tower_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2_effect")
+fire_rate_multiplier = 1.4
+
+[resource]
+script = ExtResource("1_card")
+id = &"fizzy_pop"
+display_name = "Fizzy Pop"
+description = "One tower gets {fire_rate} fire rate."
+sugar_cost = 1
+type = 1
+rarity = 0
+exhausts = false
+effect = SubResource("effect")

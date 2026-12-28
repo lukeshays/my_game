@@ -7,11 +7,23 @@ extends RefCounted
 ## written out by hand because scanning a folder isn't reliable in Android exports.
 
 ## Card id -> resource path. Each key must equal the id inside that .tres.
-## These three are examples that prove the format; T36 writes the real cards.
+## Grouped by type: tower, upgrade, sabotage, economy.
 const PATHS: Dictionary[StringName, String] = {
 	&"jellybean_shooter": "res://data/cards/jellybean_shooter.tres",
+	&"lollipop_catapult": "res://data/cards/lollipop_catapult.tres",
+	&"cotton_candy_cloud": "res://data/cards/cotton_candy_cloud.tres",
 	&"sour_coating": "res://data/cards/sour_coating.tres",
+	&"fizzy_pop": "res://data/cards/fizzy_pop.tres",
+	&"licorice_lasso": "res://data/cards/licorice_lasso.tres",
+	&"giant_swirl": "res://data/cards/giant_swirl.tres",
+	&"extra_fluff": "res://data/cards/extra_fluff.tres",
+	&"family_pack": "res://data/cards/family_pack.tres",
+	&"sticky_syrup": "res://data/cards/sticky_syrup.tres",
 	&"wilt": "res://data/cards/wilt.tres",
+	&"carrot_cake": "res://data/cards/carrot_cake.tres",
+	&"brain_freeze": "res://data/cards/brain_freeze.tres",
+	&"sugar_rush": "res://data/cards/sugar_rush.tres",
+	&"candy_jar": "res://data/cards/candy_jar.tres",
 }
 
 

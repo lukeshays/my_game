@@ -20,7 +20,8 @@ var _failures := 0
 var _checks := 0
 var _log: Array[String] = []
 ## Kept here so that the card files are read from disk only once.
-var _all_cards := CardRegistry.get_all()
+## Without exhausting cards, so that any card in a test deck goes to the discard pile.
+var _all_cards := CardRegistry.get_all().filter(func(c: CardData) -> bool: return not c.exhausts)
 
 
 func _init() -> void:

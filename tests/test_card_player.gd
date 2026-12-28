@@ -12,7 +12,7 @@ const PATH := Vector2i(1, 0)
 const BLOCKED := Vector2i(0, 1)
 
 
-## An effect without a target, which no real card has yet.
+## An effect without a target that counts how often it was applied.
 class NoTargetEffect extends CardEffect:
 	var applied := 0
 	var problem := ""
@@ -52,6 +52,7 @@ var _run_ctl: RunController
 var _spawner: FakeSpawner
 var _player: CardPlayer
 var _sugar: Sugar
+var _deck: Deck
 var _played: Array = [] # [card, target] per card_played
 
 
@@ -66,6 +67,8 @@ func _run() -> void:
 			_test_sabotage, _test_sabotage_remove, _test_sabotage_empties_wave,
 			_test_sabotage_other_wave, _test_speed_floor, _test_speed_floor_mixed_cards,
 			_test_speed_floor_with_tower_slow, _test_sabotage_is_saved, _test_upgrades_recorded,
+			_test_upgrade_slow, _test_upgrade_slow_limits, _test_upgrade_all_of_type,
+			_test_gain_sugar, _test_draw_cards, _test_draw_cards_limits,
 			_test_play_from_listener, _test_shared_resources]:
 		_set_up()
 		test.call()
@@ -103,7 +106,8 @@ func _set_up() -> void:
 	_run_ctl.upcoming_wave = _wave()
 	# Plenty, so that only the Sugar tests run out.
 	_sugar = Sugar.new(1000)
-	_player = CardPlayer.new(CardContext.new(_run_ctl, _placer, _sugar))
+	_deck = Deck.new()
+	_player = CardPlayer.new(CardContext.new(_run_ctl, _placer, _sugar, _deck))
 	_played = []
 	_player.card_played.connect(func(card: CardData, target: Variant) -> void:
 			_played.append([card, target]))
@@ -481,6 +485,98 @@ func _test_upgrades_recorded() -> void:
 	_check(other.upgrades.is_empty(), "the other tower has none")
 
 
+func _test_upgrade_slow() -> void:
+	var fluff := CardRegistry.get_card(&"extra_fluff")
+	var jelly := _tower()
+	_check_refused(fluff, jelly, R.INVALID_TARGET, "a slow card on a tower that doesn't slow")
+	_check_card_reason(fluff, R.NO_TARGET, "no tower slows")
+	var cloud := _tower(&"cotton_candy_cloud", FREE_2)
+	_check(_player.get_valid_targets(fluff) == [cloud], "only the cloud is a target")
+	for expected: float in [0.52, 0.616, 0.6928]:
+		_check(_player.play(fluff, cloud) and is_equal_approx(cloud.slow_amount, expected),
+				"slow is %s (got %s)" % [expected, cloud.slow_amount])
+	_check(is_equal_approx(cloud.attack_range, cloud.data.attack_range * 1.2 ** 3), "its range grows too")
+	_check(is_equal_approx(cloud.data.slow_amount, 0.4) and jelly.slow_amount == 0.0, "nothing else changed")
+
+
+func _test_upgrade_slow_limits() -> void:
+	var cloud := _tower(&"cotton_candy_cloud")
+	var slow := _upgrade_card({"slowed_speed": 0.1})
+	_check(_player.play(slow, cloud) and is_equal_approx(cloud.slow_amount, 0.94), "a strong slow")
+	_check(_player.play(slow, cloud) and cloud.slow_amount == Enemy.MAX_SLOW, "stops at MAX_SLOW")
+	_check_refused(slow, cloud, R.INVALID_TARGET, "a slow at MAX_SLOW")
+	_check(_player.play(_upgrade_card({"slowed_speed": 0.5, "attack_range": 1.2}), cloud)
+			and cloud.slow_amount == Enemy.MAX_SLOW, "playable for its range, the slow stays")
+	# A slow amount that the tower never applies.
+	var jelly := _tower(&"jellybean_shooter", FREE_2)
+	jelly.slow_amount = 0.4
+	_check_refused(slow, jelly, R.INVALID_TARGET, "a projectile tower doesn't slow")
+
+
+func _test_upgrade_all_of_type() -> void:
+	var pack := CardRegistry.get_card(&"family_pack")
+	var a := _tower()
+	var lolly := _tower(&"lollipop_catapult", FREE_2)
+	var b := _tower(&"jellybean_shooter", Vector2i(4, 2))
+	_player.play(CardRegistry.get_card(&"sour_coating"), b)
+	_sugar.per_round = 10
+	_sugar.refill()
+	_check(_player.play(pack, a), "played on one of them")
+	_check(_sugar.current == 10 - pack.sugar_cost and _played.size() == 2, "paid and emitted once")
+	_check(is_equal_approx(a.damage, a.data.damage * 1.5) and is_equal_approx(b.damage, b.data.damage * 2.25),
+			"every tower of the type is upgraded, on top of earlier upgrades")
+	var a_ids: Array[StringName] = [&"family_pack"]
+	var b_ids: Array[StringName] = [&"sour_coating", &"family_pack"]
+	_check(a.upgrades == a_ids and b.upgrades == b_ids, "recorded on each of them")
+	_check(lolly.damage == lolly.data.damage and lolly.upgrades.is_empty(), "other types are unchanged")
+	var later := _tower(&"jellybean_shooter", Vector2i(3, 3))
+	_check(later.damage == later.data.damage and later.upgrades.is_empty(), "later towers don't get it")
+
+
+func _test_gain_sugar() -> void:
+	var rush := CardRegistry.get_card(&"sugar_rush")
+	_set_sugar(3)
+	_check(_player.play(rush, null) and _sugar.current == 5, "gains Sugar above the round's amount")
+	_sugar.refill()
+	_check(_sugar.current == 3, "the extra is lost at the refill")
+	_sugar.spend(3)
+	_check(_player.play(rush, null) and _sugar.current == 2, "playable without Sugar")
+
+
+## As HandSelection does it: the effect draws first, then the card leaves the hand.
+func _test_draw_cards() -> void:
+	var jar := CardRegistry.get_card(&"candy_jar")
+	var cards: Array[CardData] = []
+	for i in 8:
+		cards.append(jar)
+	_deck.setup(cards, 1)
+	_deck.start_turn()
+	var card := _deck.hand[0]
+	_check(_player.play(card.data, null) and _deck.play(card), "played from the hand")
+	_check(_deck.hand.size() == 6 and _deck.draw_pile.size() == 1 and _deck.discard_pile == [card],
+			"two drawn, one discarded")
+	card = _deck.hand[0]
+	_check(_player.play(card.data, null) and _deck.play(card), "played again")
+	_check(_deck.hand.size() == 7 and _deck.draw_pile.is_empty() and _deck.discard_pile == [card],
+			"the discard pile was shuffled in, without the card being played")
+
+
+func _test_draw_cards_limits() -> void:
+	var jar := CardRegistry.get_card(&"candy_jar")
+	_check_refused(jar, null, R.INVALID_TARGET, "both piles empty")
+	_check_card_reason(jar, R.NO_TARGET, "both piles empty")
+	_check(_player.check_card(jar).text == "There are no cards left to draw", "says why")
+	var cards: Array[CardData] = []
+	for i in 12:
+		cards.append(jar)
+	_deck.setup(cards, 1)
+	_deck.draw(Deck.MAX_HAND_SIZE - 1)
+	_check(_player.play(jar, null) and _deck.hand.size() == Deck.MAX_HAND_SIZE, "draws until the hand is full")
+	_check_refused(jar, null, R.INVALID_TARGET, "full hand")
+	_player.context.deck = null
+	_check_refused(jar, null, R.INVALID_TARGET, "a context without a deck")
+
+
 ## A listener may play another card at once.
 func _test_play_from_listener() -> void:
 	var first := _place_card()
@@ -501,12 +597,18 @@ func _test_shared_resources() -> void:
 	var before := shared.map(_dump)
 	_tower(&"jellybean_shooter", FREE)
 	_tower(&"lollipop_catapult", FREE_2)
+	_tower(&"cotton_candy_cloud", Vector2i(4, 2))
+	_deck.setup(CardRegistry.get_all(), 1)
 	var cards := CardRegistry.get_all()
 	cards.append(_sabotage_card(0.5, 0.5, &"carrot"))
 	cards.append(_upgrade_card({"damage": 2.0, "fire_rate": 2.0, "attack_range": 2.0, "splash_radius": 2.0}))
 	for card in cards:
 		var own_before := _dump(card) + _dump(card.effect)
-		for target: Variant in _player.get_valid_targets(card):
+		var targets := _player.get_valid_targets(card)
+		_check(not targets.is_empty(), "%s can be played" % card.id)
+		if card.type == CardData.Type.TOWER:
+			targets = targets.slice(0, 2) # Leave room for the other tower cards.
+		for target: Variant in targets:
 			_check(_player.play(card, target), "%s played on a valid target" % card.id)
 		_check(_dump(card) + _dump(card.effect) == own_before, "%s and its effect are unchanged" % card.id)
 	_check(_played.size() > cards.size(), "cards were played")

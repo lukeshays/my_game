@@ -4,6 +4,7 @@ extends Node2D
 ##   Tap / click a card        select it; again, or empty space, to cancel
 ##   Tap a highlighted target  play the selected card there
 ##   "Play on the next wave"   play the selected sabotage card
+##   "Play"                    play the selected economy card
 ##   Tap / click a tower       without a selected card: show its range, stats and upgrades
 ##   "Start wave" (right)      start the wave
 ##   "Continue" (top left)     skip the reward pause / new run
@@ -11,10 +12,8 @@ extends Node2D
 ##   K                         skip the running wave
 ##   F                         toggle 2x speed
 ##
-## The deck is 5 Jellybean Shooter, 3 Sour Coating, 1 Wilt, 1 copy of Wilt that
-## exhausts and 3 Slow Syrup (-30% speed). The last two are made here because no
-## real card does that yet. Two Slow Syrup bring a wave to the speed floor, and
-## then a third is refused.
+## The deck is one of every card, plus 2 more Jellybean Shooter and 1 more Cotton
+## Candy Cloud, so that every upgrade soon has a tower to go on.
 ##
 ## Run: open scenes/debug/hand_demo.tscn in the editor and press F6 (Run Current
 ## Scene), or from the command line:
@@ -47,7 +46,7 @@ var _tower_info := Label.new()
 func _ready() -> void:
 	SugarRunLink.link(_sugar, _run)
 	DeckRunLink.link(_deck, _run)
-	var player := CardPlayer.new(CardContext.new(_run, _placer, _sugar))
+	var player := CardPlayer.new(CardContext.new(_run, _placer, _sugar, _deck))
 	var selection := HandSelection.new(_deck, player)
 	_targets.setup(selection)
 	_hand.setup(selection, _camera)
@@ -112,27 +111,10 @@ func _start_run() -> void:
 
 
 func _make_cards() -> Array[CardData]:
-	var shooter := CardRegistry.get_card(&"jellybean_shooter")
-	var coating := CardRegistry.get_card(&"sour_coating")
-	var wilt := CardRegistry.get_card(&"wilt")
-	var wilt_once: CardData = wilt.duplicate()
-	wilt_once.exhausts = true
-	var syrup := _make_slow_syrup()
-	return [shooter, shooter, shooter, shooter, shooter, coating, coating, coating, wilt, wilt_once,
-			syrup, syrup, syrup]
-
-
-## Not in CardRegistry, so a deck with it can't be saved.
-func _make_slow_syrup() -> CardData:
-	var effect := SabotageWaveEffect.new()
-	effect.speed_multiplier = 0.7
-	var card := CardData.new()
-	card.id = &"demo_slow_syrup"
-	card.display_name = "Slow Syrup"
-	card.description = "Enemies in the next wave have {speed} speed."
-	card.type = CardData.Type.SABOTAGE
-	card.effect = effect
-	return card
+	var cards := CardRegistry.get_all()
+	for id: StringName in [&"jellybean_shooter", &"jellybean_shooter", &"cotton_candy_cloud"]:
+		cards.append(CardRegistry.get_card(id))
+	return cards
 
 
 func _on_phase_changed(phase: RunController.Phase, _previous: RunController.Phase) -> void:
@@ -206,6 +188,10 @@ func _get_tower_text(tower: Tower) -> String:
 		"%s attacks per second" % CardEffect.format_number(tower.fire_rate),
 		"Range %s" % CardEffect.format_number(tower.attack_range),
 	])
+	if tower.splash_radius > 0.0:
+		lines.append("Splash radius %s" % CardEffect.format_number(tower.splash_radius))
+	if tower.slow_amount > 0.0:
+		lines.append("Slows by %d%%" % roundi(tower.slow_amount * 100.0))
 	var counts: Dictionary[StringName, int] = {}
 	for id in tower.upgrades:
 		counts[id] = counts.get(id, 0) + 1

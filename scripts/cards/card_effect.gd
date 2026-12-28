@@ -14,7 +14,7 @@ extends Resource
 ## What the player must pick, or what is affected, when the card is played.
 ## Fixed per effect class, so it is never saved in a .tres file.
 enum TargetKind {
-	## Nothing to pick (later: economy cards).
+	## Nothing to pick (economy cards).
 	NONE,
 	## An empty buildable cell.
 	CELL,

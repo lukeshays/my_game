@@ -5,7 +5,7 @@ extends RefCounted
 ## Usage:
 ##   var sugar := Sugar.new()                 # or Sugar.new(4) for a passive (T39)
 ##   SugarRunLink.link(sugar, run)            # refills it every build phase
-##   CardPlayer.new(CardContext.new(run, placer, sugar))  # cards spend it
+##   CardPlayer.new(CardContext.new(run, placer, sugar, deck))  # cards spend it
 ##
 ## Rules:
 ## - refill() sets current to per_round. Unspent Sugar is lost, and so is

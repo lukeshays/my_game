@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" uid="uid://co1grj1rr8mwl" path="res://scripts/cards/card_data.gd" id="1_card"]
+[ext_resource type="Script" uid="uid://vmcirtae5uj0" path="res://scripts/cards/gain_sugar_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2_effect")
+amount = 2
+
+[resource]
+script = ExtResource("1_card")
+id = &"sugar_rush"
+display_name = "Sugar Rush"
+description = "Gain {sugar} Sugar."
+sugar_cost = 0
+type = 3
+rarity = 1
+exhausts = true
+effect = SubResource("effect")

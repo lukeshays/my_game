@@ -14,6 +14,7 @@ func _init() -> void:
 	_test_place_tower()
 	_test_upgrade()
 	_test_sabotage()
+	_test_economy()
 	_test_target_kinds()
 	_test_rules_text()
 	_test_look()
@@ -56,6 +57,18 @@ func _sabotage() -> SabotageWaveEffect:
 	return e
 
 
+func _gain() -> GainSugarEffect:
+	var e := GainSugarEffect.new()
+	e.amount = 2
+	return e
+
+
+func _draw() -> DrawCardsEffect:
+	var e := DrawCardsEffect.new()
+	e.count = 3
+	return e
+
+
 func _card(type: CardData.Type, effect: CardEffect) -> CardData:
 	var c := CardData.new()
 	c.id = &"test"
@@ -71,6 +84,8 @@ func _test_valid_cards() -> void:
 		_card(CardData.Type.TOWER, _place()),
 		_card(CardData.Type.UPGRADE, _upgrade()),
 		_card(CardData.Type.SABOTAGE, _sabotage()),
+		_card(CardData.Type.ECONOMY, _gain()),
+		_card(CardData.Type.ECONOMY, _draw()),
 	]:
 		_check(c.validate().is_empty(), "%s card is valid (got %s)" % [c.get_icon_letter(), c.validate()])
 		_check(not c.exhausts, "cards don't exhaust by default")
@@ -111,6 +126,7 @@ func _test_type_fits_effect() -> void:
 		CardData.Type.TOWER: _place(),
 		CardData.Type.UPGRADE: _upgrade(),
 		CardData.Type.SABOTAGE: _sabotage(),
+		CardData.Type.ECONOMY: _gain(),
 	}
 	for type in effects:
 		for other in effects:
@@ -152,6 +168,17 @@ func _test_upgrade() -> void:
 	trade.fire_rate_multiplier = 0.0
 	_check_problem(trade.validate(), "fire_rate_multiplier")
 
+	var slow := UpgradeTowerEffect.new()
+	slow.slowed_speed_multiplier = 0.8
+	_check(slow.validate().is_empty(), "a slow alone is a valid upgrade")
+	for bad: float in [0.0, 1.2]:
+		slow = _upgrade()
+		slow.slowed_speed_multiplier = bad
+		_check_problem(slow.validate(), "slowed_speed_multiplier")
+	var all := UpgradeTowerEffect.new()
+	all.all_of_type = true
+	_check_problem(all.validate(), "improve at least one stat")
+
 
 func _test_sabotage() -> void:
 	_check_problem(SabotageWaveEffect.new().validate(), "weaken the wave")
@@ -173,7 +200,19 @@ func _test_sabotage() -> void:
 	_check_problem(e.validate(), "EnemyRegistry")
 
 
+func _test_economy() -> void:
+	var gain := _gain()
+	gain.amount = 0
+	_check_problem(gain.validate(), "amount")
+	var draw := _draw()
+	draw.count = 0
+	_check_problem(draw.validate(), "count")
+
+
 func _test_target_kinds() -> void:
+	for effect: CardEffect in [_gain(), _draw()]:
+		_check(_card(CardData.Type.ECONOMY, effect).get_target_kind() == CardEffect.TargetKind.NONE,
+				"economy cards have no target")
 	_check(_card(CardData.Type.TOWER, _place()).get_target_kind() == CardEffect.TargetKind.CELL,
 			"tower cards target a cell")
 	_check(_card(CardData.Type.UPGRADE, _upgrade()).get_target_kind() == CardEffect.TargetKind.TOWER,
@@ -202,6 +241,10 @@ func _test_rules_text() -> void:
 	var upgrade := _upgrade()
 	upgrade.fire_rate_multiplier = 0.75
 	_check_text(_card(CardData.Type.UPGRADE, upgrade), "{damage} {fire_rate} {range} {splash_radius}", "+50% -25% +0% +0%")
+	upgrade.slowed_speed_multiplier = 0.8
+	_check_text(_card(CardData.Type.UPGRADE, upgrade), "{slow}", "20%")
+	_check_text(_card(CardData.Type.ECONOMY, _gain()), "{sugar}", "2")
+	_check_text(_card(CardData.Type.ECONOMY, _draw()), "{cards}", "3")
 
 	var sabotage := _sabotage()
 	sabotage.remove_enemy_id = &"carrot"

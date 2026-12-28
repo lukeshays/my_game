@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" uid="uid://co1grj1rr8mwl" path="res://scripts/cards/card_data.gd" id="1_card"]
+[ext_resource type="Script" uid="uid://d33emy11ibr8" path="res://scripts/cards/sabotage_wave_effect.gd" id="2_effect"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2_effect")
+speed_multiplier = 0.8
+
+[resource]
+script = ExtResource("1_card")
+id = &"sticky_syrup"
+display_name = "Sticky Syrup"
+description = "Enemies in the next wave have {speed} speed."
+sugar_cost = 1
+type = 2
+rarity = 0
+exhausts = false
+effect = SubResource("effect")
