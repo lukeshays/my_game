@@ -70,12 +70,12 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 
 ## Phase 7: Rewards & character
 - [ ] **T37** Reward screen: offer 3 random cards and add the one picked to the deck. (T26, T36)
-- [ ] **T38** Character data definition: name, starter deck (10 cards), passive ability. (T36)
+- [x] **T38** Character data definition: name, starter deck (10 cards), passive ability. (T36)
 - [ ] **T39** First character with its passive ability. (T38)
 - [ ] **T40** Character select screen, built to hold 3–5 characters but showing one for now. (T38)
 
 ## Phase 8: UI, persistence & polish
-- [ ] **T41** HUD showing lives, Sugar, wave number and the next-wave preview. (T25, T31)
+- [x] **T41** HUD showing lives, Sugar, wave number and the next-wave preview. (T25, T31)
 - [ ] **T42** Screen flow: main menu → character select → run → win/lose screen → menu. (T26, T40)
 - [ ] **T43** Save the run after each round and resume it on relaunch. (T26, T30)
 - [ ] **T44** Placeholder art: simple, distinct shapes and colors for candy and veggies. (T13, T19–T21)
