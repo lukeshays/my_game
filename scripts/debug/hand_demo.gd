@@ -2,7 +2,7 @@ extends Node2D
 ## Debug demo for the hand UI (T32) and the HUD (T41): a whole run played with cards.
 ##
 ##   Tap / click a card        select it; again, or empty space, to cancel
-##   Tap a highlighted target  play the selected card there
+##   Tap a highlighted target  play the selected card there; just beside it works too
 ##   "Play on the next wave"   play the selected sabotage card
 ##   "Play"                    play the selected economy card
 ##   Tap / click a tower       without a selected card: show its range, stats and upgrades

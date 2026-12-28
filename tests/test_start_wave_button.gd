@@ -252,22 +252,19 @@ func _test_layout() -> void:
 		_set_up(false)
 		_camera.safe = safe
 		_camera.margin_left = 216.0 # As in the hand demo.
-		_camera.margin_bottom = HandView.HEIGHT
-		var zoom_before := _camera.current_fit.zoom
+		_camera.margin_bottom = HandView.FOLDED_HEIGHT
 		_button.setup(_ctl, _camera)
 		_ctl.start_run(1)
 		_ctl.end_build_phase()
 		await process_frame
 		var rect := _button.get_global_rect()
-		var hand_top := safe.end.y - HandView.HEIGHT
+		var hand_top := safe.end.y - HandView.RAISED_HEIGHT
 		var confirm_row := Rect2(safe.position.x, hand_top - HandView.GAP - HandView.CONFIRM_SIZE.y,
 				safe.size.x, HandView.CONFIRM_SIZE.y)
 		_check(rect.size == StartWaveButton.SIZE, "%s: the text fits: %s" % [case, rect])
-		_check(safe.encloses(rect) and rect.end.y < hand_top, "%s: in the safe area, above the hand" % [case])
+		_check(safe.encloses(rect) and rect.end.y < hand_top, "%s: in the safe area, above the raised hand" % [case])
 		_check(not rect.intersects(confirm_row), "%s: clear of the hand's confirm button" % [case])
 		_check(not rect.intersects(_camera.current_fit.grid_screen_rect), "%s: clear of the map" % [case])
-		if safe.size.x / safe.size.y > 1.7: # On 4:3 the width is the limit, so the map does shrink.
-			_check(is_equal_approx(_camera.current_fit.zoom, zoom_before), "%s: the map stays as big" % [case])
 		_tear_down()
 
 

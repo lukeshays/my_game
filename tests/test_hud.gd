@@ -351,12 +351,14 @@ func _make_worst_case() -> void:
 
 
 func _test_layout() -> void:
-	# Desktop, the test phone (172 px cutout on the left), the phone turned around, 4:3.
+	# Desktop, the test phone (172 px cutout on the left), the phone turned around, 4:3,
+	# and a screen wide enough for the large text. Then the units per map cell.
 	var cases: Array[Array] = [
-		[Vector2i(1920, 1080), Rect2(0, 0, 1920, 1080)],
-		[Vector2i(2410, 1080), Rect2(172, 0, 2238, 1080)],
-		[Vector2i(2410, 1080), Rect2(0, 0, 2238, 1080)],
-		[Vector2i(1920, 1440), Rect2(0, 0, 1920, 1440)],
+		[Vector2i(1920, 1080), Rect2(0, 0, 1920, 1080), 92.5],
+		[Vector2i(2410, 1080), Rect2(172, 0, 2238, 1080), 112.375],
+		[Vector2i(2410, 1080), Rect2(0, 0, 2238, 1080), 112.375],
+		[Vector2i(1920, 1440), Rect2(0, 0, 1920, 1440), 92.5],
+		[Vector2i(2600, 1080), Rect2(0, 0, 2600, 1080), 1012.0 / 9.0],
 	]
 	for case in cases:
 		var safe: Rect2 = case[1]
@@ -379,7 +381,6 @@ func _test_layout() -> void:
 		var start: StartWaveButton = StartScene.instantiate()
 		_layer.add_child(start)
 		start.setup(_ctl, _camera)
-		var zoom_before := _camera.current_fit.zoom
 		_hud.setup(_ctl, _sugar, _camera)
 		_make_worst_case()
 		# The first card of a full hand puts the confirm button furthest left.
@@ -395,20 +396,19 @@ func _test_layout() -> void:
 			var label := "%s: %s %s" % [case, panel.name, rect]
 			_check(panel.is_visible_in_tree() and safe.encloses(rect), label + " is in the safe area")
 			_check(column.grow(0.5).encloses(rect), label + " is in its column %s" % column)
-			_check(rect.end.y <= safe.end.y - HandView.HEIGHT, label + " is above the hand")
+			_check(rect.end.y <= safe.end.y - HandView.RAISED_HEIGHT, label + " is above the hand")
 			_check(not rect.intersects(confirm.get_global_rect()), label + " is clear of the confirm button")
 			_check(not rect.intersects(start.get_global_rect()), label + " is clear of Start wave")
 			_check(not rect.intersects(_camera.current_fit.grid_screen_rect), label + " is clear of the map")
 			_check_contained(panel, str(case))
 		var zoom := _camera.current_fit.zoom
-		print("HUD layout %s: column %s, panel ends at %d of %d, zoom %.4f (without the HUD %.4f)" % [case[0], column,
-				_panel().get_global_rect().end.y, column.end.y, zoom, zoom_before])
-		if safe.size.x / safe.size.y > 1.7: # On 4:3 the width is the limit, so the map does shrink.
-			_check(is_equal_approx(zoom, zoom_before), "%s: the HUD doesn't shrink the map" % [case])
+		print("HUD layout %s: column %s, panel ends at %d of %d, %.1f units per cell" % [case[0], column,
+				_panel().get_global_rect().end.y, column.end.y, zoom * _map.grid.cell_size])
+		_check(absf(zoom * _map.grid.cell_size - case[2]) < 0.01, "%s: size of the map's cells" % [case])
 		for row in _rows():
 			_check(row.find_child("NewBadge", true, false).is_visible_in_tree(), "%s: every type has its badge" % [case])
 		var font := (_hud.get_node("Column/WavePreviewPanel/Content/Title") as Label).get_theme_font_size("font_size")
-		_check(font == (Hud.FONT_SIZES_LARGE if case[0].x > 1920 else Hud.FONT_SIZES)[0],
+		_check(font == (Hud.FONT_SIZES_LARGE if case[0].x > 2410 else Hud.FONT_SIZES)[0],
 				"%s: text size %d" % [case, font])
 		_tear_down()
 

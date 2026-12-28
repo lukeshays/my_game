@@ -5,18 +5,17 @@ extends Control
 ##
 ## Put scenes/ui/hud.tscn in a CanvasLayer and call setup(). It is one column at
 ## the left edge of the camera's safe area, and reserves COLUMN_WIDTH there so
-## that it never covers the map. On 16:9 the hand's height already leaves that
-## much room beside the map, so the column costs the map nothing; a bar along the
-## top would make it smaller. Where the screen has more room (phones), the column
-## and its text get bigger.
+## that it never covers the map. Since the hand folds (T48), this column and the
+## StartWaveButton's are what limits the map's size, also on the test phone. On
+## wider screens, where room is left, the column and its text get bigger.
 ##
 ## It ignores all input: a tap on it counts as a tap beside the map.
 
-## Reserved left of the map. More makes the map smaller on 16:9.
+## Reserved left of the map. More makes the map smaller.
 const COLUMN_WIDTH := 216.0
 const MAX_COLUMN_WIDTH := 376.0
 const GAP := 8.0
-## Kept free above the hand, where its confirm button can reach the left edge.
+## Kept free above the raised hand, where its confirm button can reach the left edge.
 const BOTTOM_GAP := HandView.CONFIRM_SIZE.y + 2.0 * HandView.GAP
 
 ## From this column width on, the text is large.
@@ -72,11 +71,10 @@ func refresh() -> void:
 	_update_preview()
 
 
-## Where the column may be, in viewport units: beside the map, above the hand.
+## Where the column may be, in viewport units: beside the map, above the raised hand.
 static func get_column_rect(safe: Rect2, fit: MapCamera.Fit) -> Rect2:
 	var width := clampf(fit.grid_screen_rect.position.x - safe.position.x, COLUMN_WIDTH, MAX_COLUMN_WIDTH)
-	# The bottom of the fitted area is the top of the hand.
-	return Rect2(safe.position, Vector2(width, fit.area.end.y - BOTTOM_GAP - safe.position.y)).grow(-GAP)
+	return Rect2(safe.position, Vector2(width, safe.size.y - HandView.RAISED_HEIGHT - BOTTOM_GAP)).grow(-GAP)
 
 
 func _ready() -> void:

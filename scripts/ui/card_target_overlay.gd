@@ -1,7 +1,7 @@
 class_name CardTargetOverlay
 extends Node2D
 ## Highlights what the selected card can be played on, and passes taps on the map
-## to HandSelection (T32).
+## to HandSelection (T32), which snaps them to a target nearby (T48).
 ##
 ## Put it as a child of the Map (it uses its parent when `map` is unset), at
 ## position zero and after the CellSelector. Unhandled input goes to later nodes
@@ -55,7 +55,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	if _taps.process_event(event):
 		var global_pos := get_viewport().get_canvas_transform().affine_inverse() * _taps.tap_position
-		_selection.tap_cell(map.grid.world_to_grid(map.to_local(global_pos)))
+		_selection.tap_map(map.to_local(global_pos))
 
 
 func _notification(what: int) -> void:
@@ -67,11 +67,8 @@ func _notification(what: int) -> void:
 func _draw() -> void:
 	if _selection == null:
 		return
-	for target: Variant in _selection.get_valid_targets():
-		if target is Vector2i:
-			_draw_cell(target)
-		elif target is Tower:
-			_draw_cell(target.cell)
+	for cell in _selection.get_target_cells():
+		_draw_cell(cell)
 
 
 func _draw_cell(cell: Vector2i) -> void:

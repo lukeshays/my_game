@@ -33,9 +33,11 @@ theme_override_styles/pressed = SubResource("background")
 theme_override_styles/hover_pressed = SubResource("background")
 
 [node name="Message" type="Label" parent="."]
-theme_override_font_sizes/font_size = 28
+theme_override_constants/line_spacing = -2
+theme_override_font_sizes/font_size = 24
 horizontal_alignment = 1
-vertical_alignment = 1
+vertical_alignment = 2
+autowrap_mode = 2
 clip_text = true
 
 [node name="Cards" type="Control" parent="."]

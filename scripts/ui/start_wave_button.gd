@@ -5,8 +5,9 @@ extends Button
 ##
 ## Put scenes/ui/start_wave_button.tscn in a CanvasLayer and call setup(). It
 ## places itself at the right edge of the camera's safe area, and reserves a
-## column there so that it never covers the map. It stays above the row where
-## HandView shows its confirm button, which can reach the right edge.
+## column there so that it never covers the map. It stays above the raised hand
+## and the row where HandView shows its confirm button, which can reach the right
+## edge, so it doesn't move when the hand folds.
 ##
 ## One tap starts one wave: like CardView it relies on Button ignoring touch
 ## events and using only the mouse events emulated from them, and the first press
@@ -14,7 +15,7 @@ extends Button
 
 const SIZE := Vector2(200.0, 160.0)
 const GAP := 12.0
-## Space below the button, down to the top of the hand.
+## Space below the button, down to the top of the raised hand.
 const BOTTOM_GAP := HandView.CONFIRM_SIZE.y + HandView.GAP + 2.0 * GAP
 
 var _run: RunController
@@ -30,8 +31,13 @@ func setup(run: RunController, camera: MapCamera) -> void:
 	_run.phase_changed.connect(
 			func(_phase: RunController.Phase, _previous: RunController.Phase) -> void: _update_state())
 	_update_state()
-	_camera.fitted.connect(_update_layout)
+	_camera.fitted.connect(func(_fit: MapCamera.Fit) -> void: _update_layout())
 	_camera.margin_right = SIZE.x + 2.0 * GAP # Refits, which also places the button.
+
+
+## Where the button goes in this safe area, in viewport units.
+static func get_button_rect(safe: Rect2) -> Rect2:
+	return Rect2(Vector2(safe.end.x - GAP, safe.end.y - HandView.RAISED_HEIGHT - BOTTOM_GAP) - SIZE, SIZE)
 
 
 func _on_pressed() -> void:
@@ -60,8 +66,7 @@ func _update_state() -> void:
 			text = "Start wave"
 
 
-func _update_layout(fit: MapCamera.Fit) -> void:
-	size = SIZE
-	# The bottom of the fitted area is the top of the hand.
-	position = Vector2(_camera.get_safe_rect().end.x - GAP - SIZE.x,
-			fit.area.end.y - BOTTOM_GAP - SIZE.y)
+func _update_layout() -> void:
+	var rect := get_button_rect(_camera.get_safe_rect())
+	position = rect.position
+	size = rect.size

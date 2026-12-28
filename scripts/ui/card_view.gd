@@ -1,7 +1,8 @@
 class_name CardView
 extends Button
 ## One card in the hand (T32), with a placeholder look: name, Sugar cost, type
-## and a marker if it exhausts. HandView creates, places and updates it.
+## and a marker if it exhausts. HandView creates, places and updates it. The cost
+## and the name are at the top, because that is all a folded hand shows (T48).
 ##
 ## It is a Button because those react to the mouse and to the mouse events Godot
 ## emulates from touch, but not to the touch events themselves. So one finger tap
@@ -11,10 +12,10 @@ const CORNER_RADIUS := 14
 const DIMMED := Color(0.5, 0.45, 0.55, 0.75)
 const SELECTED_BORDER := Color("fff7b0")
 const BORDER := Color("1e1024")
-## Below this width the type needs the smaller font to fit beside the cost.
-const NARROW_WIDTH := 180.0
-const TYPE_FONT_SIZE := 22
-const TYPE_FONT_SIZE_NARROW := 17
+## Below this width the name needs the smaller font to fit beside the cost.
+const NARROW_WIDTH := 220.0
+const NAME_FONT_SIZE := 22
+const NAME_FONT_SIZE_NARROW := 17
 
 var card: CardInstance
 
@@ -34,8 +35,8 @@ func _ready() -> void:
 	_type.text = String(CardData.Type.find_key(card.data.type)).capitalize()
 	_name.text = card.data.display_name
 	_exhausts.visible = card.data.exhausts
-	resized.connect(_update_type_font)
-	_update_type_font()
+	resized.connect(_update_name_font)
+	_update_name_font()
 	update_state(false, true)
 
 
@@ -54,6 +55,6 @@ func update_state(selected: bool, playable: bool) -> void:
 		add_theme_stylebox_override(state, pressed_box)
 
 
-func _update_type_font() -> void:
-	_type.add_theme_font_size_override("font_size",
-			TYPE_FONT_SIZE_NARROW if size.x < NARROW_WIDTH else TYPE_FONT_SIZE)
+func _update_name_font() -> void:
+	_name.add_theme_font_size_override("font_size",
+			NAME_FONT_SIZE_NARROW if size.x < NARROW_WIDTH else NAME_FONT_SIZE)

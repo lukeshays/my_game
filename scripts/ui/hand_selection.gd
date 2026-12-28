@@ -7,7 +7,8 @@ extends RefCounted
 ## Usage:
 ##   var selection := HandSelection.new(deck, CardPlayer.new(context))
 ##   selection.tap_card(card)      # a card in the hand
-##   selection.tap_cell(cell)      # a map cell, in or out of the grid
+##   selection.tap_map(pos)        # a point on the map, in the grid's coordinates
+##   selection.tap_cell(cell)      # exactly this cell, in or out of the grid
 ##   selection.confirm()           # the confirm button
 ##   selection.cancel()            # empty space
 ##
@@ -17,6 +18,8 @@ extends RefCounted
 ## - With a CELL card, a tap on any cell of the grid tries to play it there. With
 ##   a TOWER card, a tap on a tower does. A refused target emits `refused` and
 ##   keeps the card selected, because small cells are easy to miss.
+## - For the same reason tap_map() moves a tap that just missed to the nearest
+##   valid target (T48). See SNAP_RADIUS.
 ## - Any other tap on the map cancels.
 ## - NONE and NEXT_WAVE cards have nothing to tap on the map, so they are played
 ##   with confirm(). Tapping the card twice doesn't play them: that always cancels.
@@ -24,6 +27,11 @@ extends RefCounted
 ##   playable, for example because the build phase ended.
 ##
 ## Every reason comes from CardPlayer.
+
+## How far outside a valid target a tap still counts as on it, in cells. Measured
+## from the tap to the target's edge. Below 0.5, so that a tap in the middle of a
+## wrong cell is never moved, and a target across the path is always too far.
+const SNAP_RADIUS := 0.35
 
 ## The selection, the hand or what can be played may have changed.
 signal changed
@@ -61,6 +69,11 @@ func tap_card(card: CardInstance) -> void:
 	else:
 		cancel()
 		refused.emit(check.text)
+
+
+## A tap at `pos`, in the coordinates of the map's grid (GridModel's "world").
+func tap_map(pos: Vector2) -> void:
+	tap_cell(_snap(pos))
 
 
 func tap_cell(cell: Vector2i) -> void:
@@ -104,6 +117,36 @@ func cancel() -> void:
 ## What the selected card can be played on, to highlight. Empty without one.
 func get_valid_targets() -> Array:
 	return player.get_valid_targets(selected.data) if selected != null else []
+
+
+## The cells of the valid targets on the map. Empty for a card played with confirm().
+func get_target_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for target: Variant in get_valid_targets():
+		if target is Vector2i:
+			cells.append(target)
+		elif target is Tower:
+			cells.append(target.cell)
+	return cells
+
+
+## The cell of the valid target nearest to `pos` within SNAP_RADIUS, or else the
+## cell at `pos`.
+func _snap(pos: Vector2) -> Vector2i:
+	var grid := player.context.placer.map.grid
+	var tapped := grid.world_to_grid(pos)
+	var cells := get_target_cells()
+	if cells.has(tapped):
+		return tapped
+	var best := tapped
+	var best_distance := SNAP_RADIUS * grid.cell_size
+	for cell in cells:
+		var rect := grid.get_cell_rect(cell)
+		var distance := pos.distance_to(pos.clamp(rect.position, rect.end))
+		if distance <= best_distance and (best == tapped or distance < best_distance):
+			best = cell
+			best_distance = distance
+	return best
 
 
 func _try_play(target: Variant) -> void:
