@@ -81,6 +81,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [ ] **T44** Placeholder art: simple, distinct shapes and colors for candy and veggies. (T13, T19–T21)
 - [ ] **T45** Debug tools: skip wave, add any card, 2× game speed. (T26)
 - [x] **T48** Bigger tap targets on phones: the hand folds away when no card is selected so the map can use the full height, and taps snap to the nearest valid cell. (T32, T41)
+- [ ] **T49** Hand raised by default: it folds only while a card that targets a map cell or tower is selected, and rises again when that card is played or cancelled. (T48)
 
 ## Phase 9: Playtest
 - [ ] **T46** Build to Android and play full runs. (all of the above)
