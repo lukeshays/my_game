@@ -77,11 +77,11 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 ## Phase 8: UI, persistence & polish
 - [x] **T41** HUD showing lives, Sugar, wave number and the next-wave preview. (T25, T31)
 - [ ] **T42** Screen flow: main menu → character select → run → win/lose screen → menu. (T26, T40)
-- [ ] **T43** Save the run after each round and resume it on relaunch. (T26, T30)
+- [x] **T43** Save the run after each round and resume it on relaunch. (T26, T30)
 - [ ] **T44** Placeholder art: simple, distinct shapes and colors for candy and veggies. (T13, T19–T21)
 - [ ] **T45** Debug tools: skip wave, add any card, 2× game speed. (T26)
 - [x] **T48** Bigger tap targets on phones: the hand folds away when no card is selected so the map can use the full height, and taps snap to the nearest valid cell. (T32, T41)
-- [ ] **T49** Hand raised by default: it folds only while a card that targets a map cell or tower is selected, and rises again when that card is played or cancelled. (T48)
+- [x] **T49** Hand raised by default: it folds only while a card that targets a map cell or tower is selected, and rises again when that card is played or cancelled. (T48)
 
 ## Phase 9: Playtest
 - [ ] **T46** Build to Android and play full runs. (all of the above)
