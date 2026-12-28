@@ -6,6 +6,7 @@ extends Node2D
 ##   "Play on the next wave"   play the selected sabotage card
 ##   "Play"                    play the selected economy card
 ##   Tap / click a tower       without a selected card: show its range, stats and upgrades
+##   Tap / click any cell      without a selected card: fold the hand; tap it again to raise it
 ##   "Start wave" (right)      start the wave
 ##   After a wave              tap one of the 3 cards and take it, or skip
 ##   "New run" (top right)     once the run is won or lost
@@ -49,7 +50,7 @@ func _ready() -> void:
 	var player := CardPlayer.new(CardContext.new(_run, _placer, _sugar, _deck))
 	var selection := HandSelection.new(_deck, player)
 	_targets.setup(selection)
-	_hand.setup(selection, _camera)
+	_hand.setup(selection, _camera, _selector)
 	_start_wave.setup(_run, _camera)
 	_hud.setup(_run, _sugar, _camera)
 	_reward.setup(_run, _deck, _camera)

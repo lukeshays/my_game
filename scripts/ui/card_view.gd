@@ -2,7 +2,7 @@ class_name CardView
 extends Button
 ## One card in the hand (T32), with a placeholder look: name, Sugar cost, type
 ## and a marker if it exhausts. HandView creates, places and updates it. The cost
-## and the name are at the top, because that is all a folded hand shows (T48).
+## and the name are at the top, because that is all a folded hand shows (T48, T49).
 ##
 ## It is a Button because those react to the mouse and to the mouse events Godot
 ## emulates from touch, but not to the touch events themselves. So one finger tap

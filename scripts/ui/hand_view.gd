@@ -1,6 +1,6 @@
 class_name HandView
 extends Control
-## The hand along the bottom of the screen (T32, T48): the cards, the confirm
+## The hand along the bottom of the screen (T32, T48, T49): the cards, the confirm
 ## button, and the rules text of the selected card. All decisions are
 ## HandSelection's. The Sugar left is in the Hud.
 ##
@@ -10,14 +10,21 @@ extends Control
 ##
 ## Folding
 ## -------
-## Without a selected card the hand is folded: only the top of each card (cost
-## and name) shows, and only that strip is reserved at the bottom of the camera.
-## It raises over the map while a card is selected, without resizing the map.
-## The exception is a card with a valid target that the raised hand would cover:
-## then it stays folded, with the selected card lifted and highlighted.
+## The hand is raised by default, over the bottom of the map, so that its cards
+## can be read (T49). It folds down to the top of each card (cost and name), which
+## uncovers the whole map, while:
+## - the selected card is played on a cell or a tower. That card stays lifted and
+##   highlighted. Cards played with the confirm button leave the hand raised;
+## - a cell is selected in the CellSelector, to inspect a tower. So tapping the map
+##   shows the map, and tapping the hand shows the hand again. A tower under the
+##   raised hand takes two taps: any cell first, then the tower;
+## - there is nothing to play: no cards left, or not the build phase.
+## Only the folded strip is reserved in the camera, so the map never moves.
 ##
-## Taps between the cards cancel the selection. Nothing in the strip lets a tap
-## through to the map.
+## Taps between the cards cancel the selection, of a card or of a cell. Nothing in
+## the strip lets a tap through to the map. After each move a shield swallows taps
+## for a moment where the hand was or is going to be: otherwise a double tap on a
+## tower card would build that tower on the cell which was under the card.
 
 const CardViewScene := preload("res://scenes/ui/card_view.tscn")
 
@@ -32,6 +39,8 @@ const RAISED_HEIGHT := LIFT + CARD_SIZE.y + BOTTOM_PADDING
 ## leaves this much below it. More would make the cells smaller.
 const FOLDED_HEIGHT := 68.0
 const FOLD_SECONDS := 0.15
+## How long the shield stays after a move. Android's own limit for a double tap.
+const SHIELD_SECONDS := 0.3
 const CONFIRM_SIZE := Vector2(460.0, 100.0)
 const MESSAGE_SIZE := Vector2(StartWaveButton.SIZE.x, 284.0)
 
@@ -49,6 +58,9 @@ var raised := false
 
 var _selection: HandSelection
 var _camera: MapCamera
+var _selector: CellSelector
+## Whether there was something to play at the last change.
+var _had_cards := false
 var _views: Dictionary[CardInstance, CardView] = {}
 ## How far the strip is moved down now: 0 when raised.
 var _fold_offset := RAISED_HEIGHT - FOLDED_HEIGHT
@@ -57,24 +69,35 @@ var _fold_tween: Tween
 @onready var _background: Button = $Background
 @onready var _message: Label = $Message
 @onready var _cards: Control = $Cards
+@onready var _shield: Control = $Shield
 @onready var _confirm: Button = $Confirm
 @onready var _reason_timer: Timer = $ReasonTimer
+@onready var _shield_timer: Timer = $ShieldTimer
 
 
-## Call once, after this node is ready.
-func setup(selection: HandSelection, camera: MapCamera) -> void:
+## Call once, after this node is ready. With the map's `selector`, the hand also
+## folds while a cell is selected there.
+func setup(selection: HandSelection, camera: MapCamera, selector: CellSelector = null) -> void:
 	assert(_selection == null, "HandView.setup: already set up")
 	_selection = selection
 	_camera = camera
 	_selection.changed.connect(_on_selection_changed)
 	_selection.refused.connect(_show_reason)
-	_background.pressed.connect(_selection.cancel)
+	_background.pressed.connect(_on_background_pressed)
 	_confirm.pressed.connect(_selection.confirm)
 	_reason_timer.timeout.connect(_update_message)
+	_shield_timer.timeout.connect(_shield.hide)
+	_selector = selector
+	if _selector != null:
+		_selector.cell_selected.connect(_on_inspection_changed)
+		# Deferred, because moving to another cell deselects first: the hand would
+		# start to rise, and its shield would swallow the next tap. Not a lambda,
+		# which logs an error if the hand is freed before the deferred call.
+		_selector.cell_deselected.connect(_on_inspection_changed, CONNECT_DEFERRED)
 	_camera.margin_bottom = FOLDED_HEIGHT
 	_on_selection_changed()
 	# Last, because the layout needs the card views.
-	_camera.fitted.connect(_on_camera_fitted)
+	_camera.fitted.connect(func(_fit: MapCamera.Fit) -> void: _update_layout())
 
 
 ## The view of a card in the hand, or null.
@@ -99,10 +122,24 @@ static func get_card_rects(safe: Rect2, count: int) -> Array[Rect2]:
 	return rects
 
 
-## The other UI and the size of the screen decide what the raised hand covers.
-func _on_camera_fitted(_fit: MapCamera.Fit) -> void:
-	_update_layout()
+func _on_card_pressed(card: CardInstance) -> void:
+	_selection.tap_card(card)
+	_stop_inspecting() # Also for a card that can't be played.
+
+
+func _on_background_pressed() -> void:
+	_selection.cancel()
+	_stop_inspecting()
+
+
+func _on_inspection_changed(_cell: Vector2i) -> void:
 	_update_fold()
+
+
+func _stop_inspecting() -> void:
+	if _selector != null:
+		_selector.deselect()
+		_update_fold()
 
 
 func _on_selection_changed() -> void:
@@ -114,11 +151,23 @@ func _on_selection_changed() -> void:
 	_reason_timer.stop()
 	_update_message()
 	_update_layout()
+	# A new hand shows itself, even if a tower was inspected during the wave.
+	var has_cards := _has_cards()
+	if has_cards and not _had_cards:
+		_stop_inspecting()
+	_had_cards = has_cards
 	_update_fold()
 
 
+func _has_cards() -> bool:
+	return not _selection.deck.hand.is_empty() \
+			and _selection.player.context.run.phase == RunController.Phase.BUILD
+
+
 func _update_fold() -> void:
-	var raise := _selection.selected != null and not _would_cover_target()
+	var needs_map := _selection.selected != null and not _selection.needs_confirm()
+	var inspecting := _selector != null and _selector.has_selection
+	var raise := _has_cards() and not needs_map and not inspecting
 	if raise == raised:
 		return
 	raised = raise
@@ -127,24 +176,14 @@ func _update_fold() -> void:
 	_fold_tween = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_fold_tween.tween_method(_set_fold_offset, _fold_offset,
 			0.0 if raised else RAISED_HEIGHT - FOLDED_HEIGHT, FOLD_SECONDS)
+	_shield.show()
+	_shield_timer.start(SHIELD_SECONDS)
 
 
 func _set_fold_offset(offset: float) -> void:
 	_fold_offset = offset
 	_cards.position.y = offset
 	_background.position.y = _camera.get_safe_rect().end.y - RAISED_HEIGHT + offset
-
-
-## True if the raised hand would be over a valid map target of the selected card.
-func _would_cover_target() -> bool:
-	if _camera.current_fit == null:
-		return false
-	var hand_top := _camera.get_safe_rect().end.y - RAISED_HEIGHT
-	var grid_rect := _camera.current_fit.grid_screen_rect
-	for cell in _selection.get_target_cells():
-		if grid_rect.position.y + grid_rect.size.y * (cell.y + 1) / _camera.map.grid.height > hand_top:
-			return true
-	return false
 
 
 func _update_views() -> void:
@@ -159,7 +198,7 @@ func _update_views() -> void:
 		if not _views.has(card):
 			var view: CardView = CardViewScene.instantiate()
 			view.setup(card)
-			view.pressed.connect(_selection.tap_card.bind(card))
+			view.pressed.connect(_on_card_pressed.bind(card))
 			_cards.add_child(view)
 			_views[card] = view
 		_views[card].update_state(card == _selection.selected,
@@ -172,6 +211,7 @@ func _update_layout() -> void:
 	var top := safe.end.y - RAISED_HEIGHT
 	# The whole width, so that taps beside the safe area don't reach the map.
 	_place(_background, Rect2(0.0, top, viewport_size.x, viewport_size.y - top))
+	_place(_shield, Rect2(0.0, top, viewport_size.x, RAISED_HEIGHT - FOLDED_HEIGHT))
 	_set_fold_offset(_fold_offset)
 	var start_button := StartWaveButton.get_button_rect(safe)
 	_place(_message, Rect2(start_button.position - Vector2(0.0, GAP + MESSAGE_SIZE.y), MESSAGE_SIZE))

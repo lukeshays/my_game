@@ -1,5 +1,5 @@
 extends SceneTree
-## Headless tests for HandSelection, HandView and CardTargetOverlay (T32, T48).
+## Headless tests for HandSelection, HandView and CardTargetOverlay (T32, T48, T49).
 ## Run from the project root:
 ##   godot --headless --script res://tests/test_hand_ui.gd
 ## Exits with code 0 if all checks pass, 1 otherwise.
@@ -78,6 +78,7 @@ func _run() -> void:
 		_spawner.free()
 		_map.free()
 	_test_card_rects()
+	await _test_fold_rules()
 	await _test_card_names()
 	await _test_safe_area()
 	await _test_fold_layout()
@@ -446,11 +447,95 @@ func _test_safe_area() -> void:
 
 
 func _wait_for_fold() -> void:
-	await create_timer(HandView.FOLD_SECONDS + 0.1).timeout
+	await create_timer(maxf(HandView.FOLD_SECONDS, HandView.SHIELD_SECONDS) + 0.1).timeout
+
+
+## When the hand is raised (T49), without waiting for the movement.
+func _test_fold_rules() -> void:
+	_set_up()
+	var camera := SafeCamera.new()
+	camera.map = _map
+	root.add_child(camera)
+	var selector := CellSelector.new()
+	_map.add_child(selector)
+	var hand: HandView = HandScene.instantiate()
+	root.add_child(hand)
+	DeckRunLink.link(_deck, _run_ctl)
+	var no_target := CardData.new()
+	no_target.effect = NoTargetEffect.new()
+	_deal([_shooter(), _wilt(), _coating(), no_target])
+	hand.setup(_sel, camera, selector)
+	var fit := camera.current_fit
+	_check(hand.raised, "rules: raised by default")
+
+	_sel.tap_card(_in_hand(_deck, _shooter()))
+	_check(_sel.selected != null and not hand.raised, "rules: folds for a cell card")
+	_sel.tap_cell(PATH)
+	_check(_sel.selected != null and not hand.raised, "rules: stays folded after a refused target")
+	_sel.tap_card(_in_hand(_deck, _wilt()))
+	_check(_sel.selected != null and hand.raised, "rules: rises on switching to a next-wave card")
+	_sel.confirm()
+	_check(hand.raised, "rules: still raised after playing it")
+	_sel.tap_card(_deck.hand.filter(func(c: CardInstance) -> bool: return c.data == no_target)[0])
+	_check(_sel.selected != null and hand.raised, "rules: raised for a card without a target")
+	_sel.cancel()
+	_check(hand.raised, "rules: and after cancelling it")
+	_sugar.refill()
+	_sel.tap_card(_in_hand(_deck, _shooter()))
+	_sel.tap_cell(FREE)
+	_check(_placer.get_tower_at(FREE) != null and hand.raised, "rules: rises after playing a tower")
+	_sel.tap_card(_in_hand(_deck, _coating()))
+	_check(_sel.selected != null and not hand.raised, "rules: folds for a tower card")
+	_sel.tap_cell(FREE)
+	_check(hand.raised, "rules: rises after playing an upgrade")
+
+	# Inspecting. A tap on the hand ends it, whatever it hits.
+	selector.select(FREE)
+	_check(not hand.raised, "rules: folds while inspecting")
+	await _wait_for_fold()
+	selector.select(FREE_2)
+	await process_frame
+	_check(not hand.raised and not hand.get_node("Shield").visible,
+			"rules: inspecting another cell doesn't move it, or block the next tap")
+	(hand.get_node("Background") as Button).pressed.emit()
+	_check(hand.raised and not selector.has_selection, "rules: a tap beside the cards ends that")
+	selector.select(FREE)
+	_sugar.spend(_sugar.current)
+	var expensive := CardInstance.new(_shooter(), 99)
+	_deck.hand.append(expensive)
+	_deck.hand_changed.emit()
+	_check(not hand.raised, "rules: a changed hand doesn't end it")
+	hand.get_card_view(expensive).pressed.emit()
+	_check(_sel.selected == null and hand.raised and not selector.has_selection,
+			"rules: a tap on an unaffordable card does")
+
+	# The wave, the reward, and the next build phase.
+	_run_ctl.end_build_phase()
+	_check(_run_ctl.phase == RunController.Phase.WAVE and not hand.raised, "rules: folded during a wave")
+	selector.select(FREE)
+	selector.deselect()
+	await process_frame
+	_check(not hand.raised, "rules: also after inspecting then")
+	selector.select(FREE)
+	_run_ctl.skip_wave()
+	_check(_run_ctl.phase == RunController.Phase.REWARD and not hand.raised, "rules: folded during the reward")
+	_run_ctl.finish_reward()
+	_check(not _deck.hand.is_empty() and hand.raised and not selector.has_selection,
+			"rules: the next hand comes up raised, even if a tower was being inspected")
+
+	_deck.hand.clear()
+	_deck.hand_changed.emit()
+	_check(not hand.raised, "rules: an empty hand folds")
+	_check(camera.current_fit == fit, "rules: the map never moved")
+	hand.free()
+	camera.free()
+	_run_ctl.free()
+	_spawner.free()
+	_map.free()
 
 
 ## The whole UI on the real map: what shows, what is covered, and that folding
-## and raising moves nothing else.
+## and raising moves nothing else. Raised by default (T49).
 func _test_fold_layout() -> void:
 	# Desktop, the test phone, the phone turned around, 4:3. Then the units per cell,
 	# and whether the raised hand is clear of the map.
@@ -484,7 +569,9 @@ func _test_fold_layout() -> void:
 		cards.append_array([_wilt(), _coating(), _shooter()])
 		_deck.setup(cards, 1)
 		_deck.draw(Deck.MAX_HAND_SIZE)
-		hand.setup(_sel, camera)
+		var selector := CellSelector.new()
+		_map.add_child(selector)
+		hand.setup(_sel, camera, selector)
 		start.setup(_run_ctl, camera)
 		hud.setup(_run_ctl, _sugar, camera)
 		await _wait_for_fold()
@@ -495,7 +582,13 @@ func _test_fold_layout() -> void:
 		camera.fitted.connect(func(_fit: MapCamera.Fit) -> void: refits[0] += 1)
 		_check(absf(grid_rect.size.x / 16.0 - case[2]) < 0.01, "%s: %.2f units per cell" % [label, grid_rect.size.x / 16.0])
 		var strip := Rect2(safe.position.x, safe.end.y - HandView.FOLDED_HEIGHT, safe.size.x, HandView.FOLDED_HEIGHT)
-		_check(not hand.raised and not strip.intersects(grid_rect), label + ": starts folded, clear of the map")
+		_check(hand.raised, label + ": starts raised")
+		for card in _deck.hand:
+			_check(safe.encloses(hand.get_card_view(card).get_global_rect()), "%s: all of %s shows" % [label, card.data.id])
+		_check(not strip.intersects(grid_rect), label + ": the folded strip is clear of the map")
+		selector.select(FREE)
+		_check(not hand.raised, label + ": folds while a cell is inspected")
+		await _wait_for_fold()
 		for card in _deck.hand:
 			var view := hand.get_card_view(card)
 			_check(strip.encloses(view.get_global_rect().intersection(safe)), label + ": only a strip of the card shows")
@@ -517,8 +610,11 @@ func _test_fold_layout() -> void:
 					label, data_.id, message.get_visible_line_count(), lines])
 
 		var start_rect := start.get_global_rect()
+		selector.deselect()
+		await process_frame
+		_check(hand.raised, label + ": and rises after that")
 		_sel.tap_card(_in_hand(_deck, _wilt()))
-		_check(hand.raised, label + ": a card without map targets raises the hand")
+		_check(_sel.selected != null and hand.raised, label + ": stays raised for a card without map targets")
 		await _wait_for_fold()
 		var raised_rect := Rect2(0.0, safe.end.y - HandView.RAISED_HEIGHT, case[0].x, HandView.RAISED_HEIGHT)
 		_check(hand.get_card_view(_sel.selected).get_global_rect().end.y <= safe.end.y, label + ": the whole card shows")
@@ -528,27 +624,18 @@ func _test_fold_layout() -> void:
 					"%s: %s is clear of the raised hand" % [label, control.name])
 		_check(raised_rect.intersects(grid_rect) != case[3], label + ": the raised hand over the map")
 
-		# Free cells reach the bottom row, so there the hand folds unless it is clear of the map.
 		_sel.tap_card(_in_hand(_deck, _shooter()))
-		_check(hand.raised == case[3], label + ": a cell card never hides its targets")
+		_check(_sel.selected != null and not hand.raised, label + ": folds for a cell card")
 		await _wait_for_fold()
 		var top := hand.get_card_view(_sel.selected).get_global_rect().position.y
-		_check(top >= grid_rect.end.y - 0.5, label + ": nor does the lifted card")
+		_check(top >= grid_rect.end.y - 0.5, label + ": and even the lifted card is clear of the map")
 		_sel.cancel()
-		_check(not hand.raised, label + ": cancelling folds it")
+		_check(hand.raised, label + ": cancelling raises it")
 
-		# Towers: only one that the raised hand would cover keeps it folded.
+		# Wherever the tower is, the whole map is uncovered.
 		_placer.place(Vector2i(8, 0), TowerRegistry.get_tower(&"jellybean_shooter"))
-		var tower_card := _in_hand(_deck, _coating())
-		_sel.tap_card(tower_card)
-		_check(_sel.selected != null and hand.raised, label + ": raised for a tower at the top")
-		_sel.cancel()
-		for x in 16:
-			if _placer.place(Vector2i(x, 8), TowerRegistry.get_tower(&"jellybean_shooter")) != null:
-				break
-		_check(_placer.get_towers().size() == 2, label + ": test setup: a tower at the bottom")
-		_sel.tap_card(tower_card)
-		_check(hand.raised == case[3], label + ": but not over one at the bottom")
+		_sel.tap_card(_in_hand(_deck, _coating()))
+		_check(_sel.selected != null and not hand.raised, label + ": folds for a tower card")
 		_sel.cancel()
 		await _wait_for_fold()
 		_check(refits[0] == 0 and camera.current_fit == fit, label + ": the map never moved")
@@ -595,6 +682,10 @@ func _test_demo() -> void:
 	for tap: Callable in [_touch_tap, _click]:
 		await _test_demo_with(demo, tap, "touch" if tap == _touch_tap else "mouse")
 	await _test_demo_info(demo)
+	# The test phone's shape, where the raised hand covers a whole row of cells.
+	root.size = Vector2i(2410, 1080)
+	await process_frame
+	await _test_demo_with(demo, _touch_tap, "phone")
 	demo.free()
 
 
@@ -667,7 +758,7 @@ func _test_demo_with(demo: Node, tap: Callable, label: String) -> void:
 	placer.clear()
 	deck.setup([_shooter(), _shooter(), _coating(), _wilt()], 1)
 	run.start_run(1)
-	await process_frame
+	await _wait_for_fold()
 
 	# The middle of what shows of the card, folded or not.
 	var view_center := func(card: CardInstance) -> Vector2:
@@ -677,7 +768,7 @@ func _test_demo_with(demo: Node, tap: Callable, label: String) -> void:
 
 	_check(camera.current_fit.grid_screen_rect.end.y <= 1080.0 - HandView.FOLDED_HEIGHT + 0.5,
 			label + ": the map stays above the folded hand")
-	_check(not hand.raised, label + ": folded at first")
+	_check(hand.raised, label + ": raised at first")
 	var fit := camera.current_fit
 	var shooter := _in_hand(deck, _shooter())
 	var view := hand.get_card_view(shooter)
@@ -686,16 +777,29 @@ func _test_demo_with(demo: Node, tap: Callable, label: String) -> void:
 	await tap.call(view_center.call(shooter))
 	_check(sel.selected == shooter, label + ": one tap selects the card (not handled twice)")
 	_check(view.position.y == rest_y - HandView.LIFT, label + ": the selected card is lifted")
+	_check(not hand.raised, label + ": the hand folds for a cell card")
 	_check(not selector.has_selection and placer.get_towers().is_empty(),
 			label + ": the tap didn't reach the map")
+	await _wait_for_fold()
 	await tap.call(view_center.call(shooter))
 	_check(sel.selected == null and view.position.y == rest_y, label + ": a second tap cancels")
+	_check(hand.raised, label + ": and raises the hand")
+	await _wait_for_fold()
 
-	await tap.call(view_center.call(shooter))
+	# A double tap high on the card: the second one is where the map is uncovered.
+	var high: Vector2 = view.get_global_rect().position + Vector2(view.size.x * 0.5, 16.0)
+	_check(camera.current_fit.grid_screen_rect.has_point(high), label + ": test setup: the card is over the map")
+	await tap.call(high)
+	await tap.call(high)
+	_check(sel.selected == shooter and placer.get_towers().is_empty() and message.text != "",
+			label + ": a double tap on a card doesn't build under it")
+	await _wait_for_fold()
 	await tap.call(Vector2(1900, 1070))
 	_check(sel.selected == null, label + ": a tap beside the cards cancels")
+	await _wait_for_fold()
 
 	await tap.call(view_center.call(shooter))
+	await _wait_for_fold()
 	await tap.call(cell_center.call(Vector2i(0, 1)))
 	_check(sel.selected == shooter and message.text == "Can't build on the path",
 			label + ": a tap on the path shows why not")
@@ -705,17 +809,34 @@ func _test_demo_with(demo: Node, tap: Callable, label: String) -> void:
 	_check(sugar.current == 2 and hand.get_card_view(shooter) == null, label + ": paid, and gone from the hand")
 	_check(not selector.has_selection, label + ": the CellSelector didn't get the target tap")
 
-	_check(not hand.raised, label + ": folded for a cell card, whose targets it would hide")
+	_check(hand.raised, label + ": the hand rises after playing it")
+	await _wait_for_fold()
 
 	await tap.call(cell_center.call(FREE_2))
 	_check(selector.has_selection and selector.selected_cell == FREE_2,
 			label + ": without a card, taps reach the CellSelector")
+	_check(not hand.raised, label + ": and fold the hand")
+	await _wait_for_fold()
+	var bottom := Vector2i(1, map.grid.height - 1)
+	await tap.call(cell_center.call(bottom))
+	_check(selector.has_selection and selector.selected_cell == bottom and not hand.raised,
+			label + ": then the cells that were under it can be tapped")
+	await tap.call(cell_center.call(bottom))
+	_check(not selector.has_selection and hand.raised, label + ": tapping the cell again raises it")
+	await _wait_for_fold()
+	# The lowest part of that cell, which the raised hand covers at every size.
+	var covered: Vector2 = cell_center.call(bottom) + Vector2(0.0, 0.4 * camera.current_fit.zoom * map.grid.cell_size)
+	_check(camera.current_fit.grid_screen_rect.has_point(covered)
+			and hand.get_node("Background").get_global_rect().has_point(covered), label + ": test setup: a covered point")
+	await tap.call(covered)
+	_check(not selector.has_selection and hand.raised, label + ": a tap on the raised hand never reaches the map")
+	await _wait_for_fold()
 
 	var wilt := _in_hand(deck, _wilt())
 	await tap.call(view_center.call(wilt))
-	_check(hand.raised, label + ": a wave card raises the hand")
+	_check(hand.raised, label + ": a wave card keeps the hand raised")
 	await tap.call(view_center.call(wilt))
-	_check(sel.selected == null and not hand.raised, label + ": a second tap while it moves cancels and folds")
+	_check(sel.selected == null and hand.raised, label + ": a second tap cancels, and it stays raised")
 	await _wait_for_fold()
 	await tap.call(view_center.call(wilt))
 	await _wait_for_fold()
@@ -723,7 +844,7 @@ func _test_demo_with(demo: Node, tap: Callable, label: String) -> void:
 	await tap.call(confirm.get_global_rect().get_center())
 	_check(is_equal_approx(run.upcoming_wave.health_multiplier, 0.8) and not confirm.visible,
 			label + ": the confirm button plays it")
-	_check(not hand.raised and camera.current_fit == fit, label + ": then it folds, and the map never moved")
+	_check(hand.raised and camera.current_fit == fit, label + ": it stays raised, and the map never moved")
 	await _wait_for_fold()
 	_check(sugar.current == 0 and placer.get_towers().size() == 1 and not selector.has_selection,
 			label + ": and doesn't reach the map")
@@ -743,7 +864,9 @@ func _test_demo_with(demo: Node, tap: Callable, label: String) -> void:
 			if placer.can_place(cell + Vector2i.DOWN, TowerRegistry.get_tower(&"jellybean_shooter")):
 				from = cell
 				break
+		await _wait_for_fold()
 		await tap.call(view_center.call(_in_hand(deck, _shooter())))
+		await _wait_for_fold()
 		await tap.call(cell_center.call(from) + Vector2(0.0, 0.3 * camera.current_fit.zoom * map.grid.cell_size))
 		_check(placer.get_towers().size() == 2 and placer.get_tower_at(from + Vector2i.DOWN) != null,
 				label + ": a near miss places one tower in the nearest cell")

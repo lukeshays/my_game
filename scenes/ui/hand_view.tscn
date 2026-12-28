@@ -43,6 +43,9 @@ clip_text = true
 [node name="Cards" type="Control" parent="."]
 mouse_filter = 2
 
+[node name="Shield" type="Control" parent="."]
+visible = false
+
 [node name="Confirm" type="Button" parent="."]
 visible = false
 focus_mode = 0
@@ -57,3 +60,7 @@ theme_override_styles/hover_pressed = SubResource("confirm")
 
 [node name="ReasonTimer" type="Timer" parent="."]
 one_shot = true
+
+[node name="ShieldTimer" type="Timer" parent="."]
+one_shot = true
+ignore_time_scale = true
