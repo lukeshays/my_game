@@ -69,7 +69,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [x] **T36** Write about 15 card definitions. (T33)
 
 ## Phase 7: Rewards & character
-- [ ] **T37** Reward screen: offer 3 random cards and add the one picked to the deck. (T26, T36)
+- [x] **T37** Reward screen: offer 3 random cards and add the one picked to the deck. (T26, T36)
 - [x] **T38** Character data definition: name, starter deck (10 cards), passive ability. (T36)
 - [ ] **T39** First character with its passive ability. (T38)
 - [ ] **T40** Character select screen, built to hold 3–5 characters but showing one for now. (T38)
@@ -80,7 +80,7 @@ See [ORCHESTRATOR.md](ORCHESTRATOR.md) for how tasks move between states.
 - [ ] **T43** Save the run after each round and resume it on relaunch. (T26, T30)
 - [ ] **T44** Placeholder art: simple, distinct shapes and colors for candy and veggies. (T13, T19–T21)
 - [ ] **T45** Debug tools: skip wave, add any card, 2× game speed. (T26)
-- [ ] **T48** Bigger tap targets on phones: the hand folds away when no card is selected so the map can use the full height, and taps snap to the nearest valid cell. (T32, T41)
+- [x] **T48** Bigger tap targets on phones: the hand folds away when no card is selected so the map can use the full height, and taps snap to the nearest valid cell. (T32, T41)
 
 ## Phase 9: Playtest
 - [ ] **T46** Build to Android and play full runs. (all of the above)
